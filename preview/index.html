@@ -203,20 +203,27 @@
     const spriteKeys = Object.keys(SPRITES);
 
     function loadSprites(onReady) {
-      if (spriteKeys.length === 0) {
+      let fired = false;
+      const done = () => {
+        if (fired) return;
+        fired = true;
         onReady();
+      };
+      if (spriteKeys.length === 0) {
+        done();
         return;
       }
+      setTimeout(done, 400);
       spriteKeys.forEach((k) => {
         const img = new Image();
         img.onload = () => {
           spriteImgs[k] = img;
           spritesReadyCount++;
-          if (spritesReadyCount >= spriteKeys.length) onReady();
+          if (spritesReadyCount >= spriteKeys.length) done();
         };
         img.onerror = () => {
           spritesReadyCount++;
-          if (spritesReadyCount >= spriteKeys.length) onReady();
+          if (spritesReadyCount >= spriteKeys.length) done();
         };
         img.src = SPRITES[k];
       });
@@ -1097,10 +1104,28 @@
       // 2. Photorealistic Nano Banana PBR keycap sprite (circle or zero-distortion 3-slice pill)
       if (k.shape === "CIRCLE") {
         const img = spriteImgs[theme.sprites.circle];
-        if (img) ctx.drawImage(img, x, y, w, h);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, x, y, w, h);
+        } else {
+          drawRoundedRectPath(ctx, x, y, w, h, r);
+          ctx.fillStyle = theme.isLightCap ? "#F5F6F8" : "#252930";
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.5, 2.2 * s);
+          ctx.strokeStyle = theme.isDark ? "#C4A76C" : "#9BA3AE";
+          ctx.stroke();
+        }
       } else {
         const img = spriteImgs[k.accentRed ? theme.sprites.accentPill : theme.sprites.pill];
-        if (img) drawThreeSlice(img, x, y, w, h);
+        if (img && img.complete && img.naturalWidth > 0) {
+          drawThreeSlice(img, x, y, w, h);
+        } else {
+          drawRoundedRectPath(ctx, x, y, w, h, r);
+          ctx.fillStyle = k.accentRed ? "#C82829" : (theme.isLightCap ? "#F5F6F8" : "#252930");
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.5, 2.2 * s);
+          ctx.strokeStyle = theme.isDark ? "#C4A76C" : "#9BA3AE";
+          ctx.stroke();
+        }
       }
 
       // 3. Subtle pressed ambient occlusion shading (recreates exact depressed 'N' depth!)
@@ -1243,6 +1268,7 @@
     }
 
     function drawBottomUtilityBar(theme) {
+      if (!globeRect || !micRect || !modePillRect) return;
       const s = scaleRatio;
       ctx.save();
       ctx.strokeStyle = theme.utilIcon;
@@ -1298,6 +1324,7 @@
     }
 
     function renderFrame() {
+      if (keys.length === 0 || !globeRect) buildKeyLayout();
       const theme = THEMES[state.themeKey];
       const w = canvasCssW;
       const h = canvasCssH;
@@ -1914,12 +1941,31 @@
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("themechange", renderFrame);
 
-    // Boot
-    loadSprites(() => {
-      applyTheme("olivetti");
-      refreshCandidates();
+    // Boot (layout & canvas sizing MUST run before first renderFrame!)
+    let animStarted = false;
+    function boot() {
       resizeCanvas();
-      requestAnimationFrame(tick);
+      applyTheme(state.themeKey);
+      refreshCandidates();
+      if (!animStarted) {
+        animStarted = true;
+        requestAnimationFrame(tick);
+      }
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      let lastObservedW = 0;
+      new ResizeObserver((entries) => {
+        const w = Math.round(entries[0].contentRect.width);
+        if (w > 100 && Math.abs(w - lastObservedW) > 1) {
+          lastObservedW = w;
+          resizeCanvas();
+        }
+      }).observe(document.getElementById("kbChassis"));
+    }
+    boot();
+    loadSprites(() => {
+      resizeCanvas();
+      renderFrame();
     });
   })();
   </script>
