@@ -27,3 +27,4 @@ keystore.properties
 Thumbs.db
 __pycache__/
 *.pyc
+docs/zhihu/*.docx
