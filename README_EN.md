@@ -7,7 +7,7 @@
 [中文文档](README.md) · [English](README_EN.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Version: v1.2.0](https://img.shields.io/badge/Version-v1.2.0-252931.svg)
+![Version: v1.3.0](https://img.shields.io/badge/Version-v1.3.0-252931.svg)
 ![Platform: Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg)
 ![Privacy: 100% Offline](https://img.shields.io/badge/Network_Permission-ZERO-D82C2C.svg)
 
@@ -29,11 +29,12 @@
 
 ## Highlights
 
-- **Photorealistic Nano Banana PBR Texture Engine & "The Keys Swing As You Type" Physics**:
-  - Real studio-macro PBR RGBA sprites for rolled polished stainless-steel bezels, milky-white cast acrylic dishes, CNC-chamfered comb slots, brushed cylindrical steel rods, stamped sheet-metal spring clamps with tiny coils & screws, bead-blasted aluminum micro-grain chassis, and pre-baked multi-radius Gaussian softbox shadows.
-  - Zero-distortion 3-slice stadium pill compositing ensures Shift, Backspace, Spacebar, and Return keys share identical millimeter-accurate rolled-chrome endcaps with every circular letter key.
-  - Every key strike drives underdamped spring depression (`+4.8dp`), ambient occlusion shading, steel rod snap-up, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
+- **Photorealistic Nano Banana PBR Texture Engine & Sacred 10-Column × 19-Shaft Kinematics**:
+  - Real studio-macro PBR RGBA sprites refined with sleek thin rolled-metal bezels (`11.5%` rim band) and smooth matte-satin cast acrylic surfaces, paired with CNC-chamfered comb slots, brushed cylindrical rods, clevis collars, micro coil springs, stamped sheet-metal Spacebar spring clamps, and pre-baked multi-radius Gaussian softbox shadows.
+  - Sacred 10-Column × 19-Shaft Grid with zero-distortion 3-slice stadium pill compositing ensures Shift, `123`, Braun crimson `⌫`, Spacebar, and Return keys share identical height `D` and millimeter-accurate rolled-chrome endcaps with every circular letter key (`S-Z-😊` vertical alignment).
+  - Every key strike drives `0.935×` perspective depression (`+5.0dp`), ambient occlusion shading, **authentic downward draw-link rod pull (`+5.2dp` inside the top CNC comb slot)**, Spacebar clamp compression, 2nd-order underdamped **upward release spring overshoot**, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
   - Switching `123` ↔ `ABC` ↔ T9 ripples a staggered column-by-column mechanical basket-shift wave across all keys.
+  - **Interactive Browser Playground**: Open [`preview/index.html`](preview/index.html) directly in any browser to test tactile click/touch & physical keyboard typing, 0.25× slow-motion kinematics inspection, Spacebar clamp trackpad dragging, FFT-calibrated WebAudio synthesis, all 3 colorways, and Haunted Ghost auto-typing.
   - **Three Classic Industrial Colorways**:
     - **Olivetti Day**: Silver-white matte chassis + porcelain white circular caps + Braun crimson `⌫`.
     - **Remington Noir**: Cool silver matte chassis + charcoal-black circular caps + gunmetal bezels + burgundy wine-red `⌫`.
@@ -46,8 +47,8 @@
   - **Offline Chinese Engine (MIT Lexicon)**: 9,500 chars + 52,000 phrases + 9,899 English words; 26-key Full Pinyin sentence stitching, Jianpin, partial selection, **Xiaohe / Ziranma / Microsoft Shuangpin**, and **Retro 9-Key T9**.
   - **Spacebar Mechanical Carriage Trackpad**: Drag across the spacebar to glide the text cursor while the stamped-steel brackets below slide physically with ratchet ticks.
   - **Perforated Sticky-Note Clipboard & Emoji/Kaomoji Panel** inside the `⊞` drawer.
-- **10-Track Procedural Acoustic WAV & Haptic Engine**:
-  - 5 randomized mechanical strike samples, crisp spring **key-release click**, spacebar thud, ratchet backspace, basket shift, and a toothed carriage zip + brass **Carriage Return Bell `"Ding!"`**.
+- **FFT-Calibrated 10-Track Procedural Acoustic WAV & Haptic Engine**:
+  - 5 randomized scooped-mid mechanical strike samples (`12ms` `6.75kHz` snap + `136Hz` thock), crisp `8ms` `7.2kHz` spring **key-release tick**, deep `112Hz` spacebar stabilizer thock + `+44ms` bail click, double-pawl backspace, `204ms` 4-step ratchet basket shift, and a toothed carriage zip + brass **Carriage Return Bell `"Ding!"`**.
 - **Zero-Network Privacy Guarantee**:
   - Declares **ZERO `INTERNET` permission** in `AndroidManifest.xml` (only `VIBRATE` and optional `RECORD_AUDIO` for Haunted Ghost dictation).
 

@@ -138,7 +138,7 @@ class TypewriterImeService : InputMethodService() {
             }
 
             override fun onKeyReleaseFeedback(spec: KeySpec) {
-                if (spec.action == KeyAction.CHAR || spec.action == KeyAction.T9_DIGIT || spec.action == KeyAction.SPACE) {
+                if (spec.action != KeyAction.ENTER) {
                     feedback.trigger(KeySoundKind.KEY_RELEASE)
                 }
             }

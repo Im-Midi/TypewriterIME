@@ -5,6 +5,9 @@ Processes orthographic 90-degree Nano Banana studio renders into clean RGBA spri
 in app/src/main/res/drawable-nodpi/ using OpenCV, NumPy, SciPy, and Pillow.
 """
 
+import base64
+import io
+import json
 import os
 import sys
 import cv2
@@ -524,6 +527,102 @@ def build_contact_sheet() -> None:
     print(f"Saved contact sheet preview -> {out_qa}")
 
 
+def reprofile_thin_bezel_satin_acrylic(
+    circle_rgba: np.ndarray,
+    dish_target_rgb: tuple[float, float, float],
+    dish_blend: float,
+    src_inner_r: float = 0.785,
+    dst_inner_r: float = 0.878,
+    rim_brightness: float = 1.04
+) -> np.ndarray:
+    """
+    Re-profiles a 256x256 Nano Banana circular keycap to match the sleek, delicate
+    ~11.5% rolled metallic collar + smooth flat-concave matte-satin acrylic dish
+    seen in the 2560p reference videos (eliminating thick tin-can rims and dark moats!).
+    """
+    h, w = circle_rgba.shape[:2]
+    c = (w - 1) * 0.5
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    dx = (xx - c) / c
+    dy = (yy - c) / c
+    r = np.hypot(dx, dy)
+    ang = np.arctan2(dy, dx)
+
+    # Radially compress the outer metallic bezel [src_inner_r..1.0] into sleek [dst_inner_r..1.0],
+    # and gently expand the clean inner acrylic dish [0..src_inner_r] into [0..dst_inner_r]!
+    r_src = np.where(
+        r <= dst_inner_r,
+        (r / dst_inner_r) * (src_inner_r * 0.94),
+        src_inner_r + ((r - dst_inner_r) / max(1.0 - dst_inner_r, 1e-4)) * (1.0 - src_inner_r)
+    )
+    r_src = np.clip(r_src, 0.0, 1.0)
+    sx = (c + r_src * c * np.cos(ang)).astype(np.float32)
+    sy = (c + r_src * c * np.sin(ang)).astype(np.float32)
+    remapped = cv2.remap(circle_rgba[:, :, :3], sx, sy, interpolation=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+
+    # Refine the inner acrylic dish into smooth matte-satin cast acrylic with soft top-left studio lighting
+    # and clean perimeter edge highlight (eliminates harsh black crimp moat & bulbous ketchup glare!)
+    dish_mask = np.clip((dst_inner_r - 0.012 - r) / 0.025, 0.0, 1.0)[:, :, None]
+    # Subtle concave satin lighting across acrylic dish: gentle top-left diffuse lift & soft bottom-right bounce
+    satin_base = np.zeros_like(remapped)
+    # Soft studio dish shading: slightly cooler top-left concavity, silky warm glow lower-right
+    dish_grad = (-dx * 0.35 - dy * 0.45) * 6.0 + (r * r) * (-7.5)
+    # Subtle inner acrylic specular rim glow right inside bezel
+    inner_glow = np.exp(-((r - (dst_inner_r - 0.045)) ** 2) / 0.0022) * (0.55 - 0.45 * dy) * 14.0
+    for ch_i in range(3):
+        satin_base[:, :, ch_i] = np.clip(dish_target_rgb[ch_i] + dish_grad + inner_glow, 0, 255)
+
+    # Blend real Nano Banana studio micro-texture with clean satin acrylic profile
+    acrylic_mix = remapped * (1.0 - dish_blend) + satin_base * dish_blend
+
+    # Slightly brighten/refine metallic bezel rim & add crisp fine hairline inner groove
+    bezel_part = np.clip(remapped * rim_brightness, 0, 255)
+    combined = bezel_part * (1.0 - dish_mask) + acrylic_mix * dish_mask
+
+    # Crisp delicate inner seating hairline at r = dst_inner_r (subtle 0.012 width, NOT a thick black trench!)
+    hairline = np.exp(-((r - dst_inner_r) ** 2) / 0.00016)[:, :, None]
+    combined = combined * (1.0 - hairline * 0.36)
+
+    # Keep ultra-clean anti-aliased outer circular alpha
+    alpha = np.clip((0.992 - r) / 0.016, 0.0, 1.0)
+    return np.dstack([np.clip(combined, 0, 255), alpha * 255.0]).astype(np.uint8)
+
+
+def export_web_demo_sprites() -> None:
+    """Exports compact retina WebP Base64 sprites (~70KB total) for the interactive live HTML demo page."""
+    os.makedirs(SCRATCH_DIR, exist_ok=True)
+    specs = [
+        ("circle_olivetti", "pbr_key_circle_olivetti.png", (128, 128)),
+        ("pill_olivetti", "pbr_key_pill_olivetti.png", (256, 128)),
+        ("pill_crimson", "pbr_key_pill_crimson.png", (256, 128)),
+        ("circle_noir", "pbr_key_circle_noir.png", (128, 128)),
+        ("pill_noir", "pbr_key_pill_noir.png", (256, 128)),
+        ("pill_wine", "pbr_key_pill_wine.png", (256, 128)),
+        ("circle_leica", "pbr_key_circle_leica.png", (128, 128)),
+        ("pill_leica", "pbr_key_pill_leica.png", (256, 128)),
+        ("pill_amber", "pbr_key_pill_amber.png", (256, 128)),
+        ("slot_day", "pbr_slot_unit.png", (48, 114)),
+        ("slot_night", "pbr_slot_unit_night.png", (48, 114)),
+        ("steel_rod", "pbr_steel_rod.png", (20, 180)),
+        ("brass_rod", "pbr_brass_rod.png", (20, 180)),
+        ("clamp_day", "pbr_carriage_clamp.png", (180, 124)),
+        ("clamp_night", "pbr_carriage_clamp_night.png", (180, 124)),
+    ]
+    bundle = {}
+    total_chars = 0
+    for key, fname, size in specs:
+        im = Image.open(os.path.join(OUT_DIR, fname)).convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="WEBP", quality=86, method=6)
+        b64 = "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+        bundle[key] = b64
+        total_chars += len(b64)
+    out_json = os.path.join(SCRATCH_DIR, "web_sprites_b64.json")
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(bundle, f)
+    print(f"Exported {len(bundle)} WebP Base64 sprites to {out_json} (total {total_chars // 1024} KB)")
+
+
 def main() -> None:
     # 1. Load Image 1 (Olivetti White Acrylic + Braun Crimson Acrylic)
     rgb1 = load_rgb(IMG_OLIVETTI)
@@ -532,8 +631,16 @@ def main() -> None:
     cx_w, cy_w, r_w = detect_circle_in_roi(rgb1, 0, int(h1 * 0.2), w1 // 2, int(h1 * 0.8))
     cx_r, cy_r, r_r = detect_circle_in_roi(rgb1, w1 // 2, int(h1 * 0.2), w1, int(h1 * 0.8))
 
-    key_olivetti = extract_circular_keycap(rgb1, cx_w, cy_w, r_w, 256)
-    key_crimson = extract_circular_keycap(rgb1, cx_r, cy_r, r_r, 256)
+    key_olivetti_raw = extract_circular_keycap(rgb1, cx_w, cy_w, r_w, 256)
+    key_crimson_raw = extract_circular_keycap(rgb1, cx_r, cy_r, r_r, 256)
+
+    # Re-profile to sleek 11.5% thin chrome bezel + smooth flat-concave matte-satin acrylic (matching Video 2!)
+    key_olivetti = reprofile_thin_bezel_satin_acrylic(
+        key_olivetti_raw, (244.0, 245.0, 248.0), dish_blend=0.58, src_inner_r=0.77, dst_inner_r=0.882, rim_brightness=1.06
+    )
+    key_crimson = reprofile_thin_bezel_satin_acrylic(
+        key_crimson_raw, (232.0, 50.0, 42.0), dish_blend=0.72, src_inner_r=0.77, dst_inner_r=0.882, rim_brightness=1.06
+    )
     save_rgba(key_olivetti, "pbr_key_circle_olivetti.png")
     save_rgba(key_crimson, "pbr_key_circle_crimson.png")
 
@@ -545,10 +652,23 @@ def main() -> None:
     cx_wn, cy_wn, r_wn = detect_circle_in_roi(rgb2, w2 // 2, 0, w2, int(h2 * 0.55))
     cx_l, cy_l, r_l = detect_circle_in_roi(rgb2, int(w2 * 0.2), int(h2 * 0.45), int(w2 * 0.8), h2)
 
-    key_noir = extract_circular_keycap(rgb2, cx_n, cy_n, r_n, 256)
-    key_wine = extract_circular_keycap(rgb2, cx_wn, cy_wn, r_wn, 256)
-    key_leica = extract_circular_keycap(rgb2, cx_l, cy_l, r_l, 256)
-    key_amber = synthesize_amber_brass_keycap(key_leica, key_crimson)
+    key_noir_raw = extract_circular_keycap(rgb2, cx_n, cy_n, r_n, 256)
+    key_wine_raw = extract_circular_keycap(rgb2, cx_wn, cy_wn, r_wn, 256)
+    key_leica_raw = extract_circular_keycap(rgb2, cx_l, cy_l, r_l, 256)
+
+    key_noir = reprofile_thin_bezel_satin_acrylic(
+        key_noir_raw, (39.0, 42.0, 47.0), dish_blend=0.52, src_inner_r=0.79, dst_inner_r=0.882, rim_brightness=1.05
+    )
+    key_wine = reprofile_thin_bezel_satin_acrylic(
+        key_wine_raw, (124.0, 26.0, 41.0), dish_blend=0.62, src_inner_r=0.79, dst_inner_r=0.882, rim_brightness=1.05
+    )
+    key_leica = reprofile_thin_bezel_satin_acrylic(
+        key_leica_raw, (33.0, 37.0, 44.0), dish_blend=0.48, src_inner_r=0.79, dst_inner_r=0.882, rim_brightness=1.04
+    )
+    key_amber = reprofile_thin_bezel_satin_acrylic(
+        synthesize_amber_brass_keycap(key_leica_raw, key_crimson_raw),
+        (206.0, 68.0, 34.0), dish_blend=0.68, src_inner_r=0.79, dst_inner_r=0.882, rim_brightness=1.04
+    )
 
     save_rgba(key_noir, "pbr_key_circle_noir.png")
     save_rgba(key_wine, "pbr_key_circle_wine.png")
@@ -583,7 +703,8 @@ def main() -> None:
     save_rgba(bake_softbox_shadow("sq", 300, 240, 44, pressed=True), "pbr_shadow_sq_pressed.png")
 
     build_contact_sheet()
-    print("All PBR sprites and studio softbox shadows built successfully!")
+    export_web_demo_sprites()
+    print("All refined thin-bezel PBR sprites and web assets built successfully!")
 
 
 if __name__ == "__main__":

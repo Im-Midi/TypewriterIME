@@ -90,21 +90,26 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     private val micRect = RectF()
     private var spacebarVisualRect = RectF()
 
-    // Mechanical bay geometry
-    private val rodCount = 17
-    private val rodX = FloatArray(rodCount)
-    private val rodOffsets = FloatArray(rodCount)      // current vertical snap offset (negative = upward into slot)
-    private val rodTargets = FloatArray(rodCount)
-    private val rodGlint = FloatArray(rodCount)        // brief metallic impact glint in upper slot
+    // Mechanical bay geometry: exact 19 vertical shafts (outer 0.5, 1.0 + 15 inner comb slots 1.5..8.5 + outer 9.0, 9.5)
+    private val shaftCount = 19
+    private val rodX = FloatArray(shaftCount)
+    private val rodOffsets = FloatArray(shaftCount)      // positive = DOWNWARD draw-link pull (matches 60fps Video 2!)
+    private val rodTargets = FloatArray(shaftCount)
+    private val rodGlint = FloatArray(shaftCount)
     private var slotBayTop = 0f
     private var slotBayBottom = 0f
     private var keyboardContentLeft = 0f
     private var keyboardContentRight = 0f
     private var keysBottomY = 0f
+    private var row1CenterY = 0f
+    private var row2CenterY = 0f
+    private var row3CenterY = 0f
+    private var row4CenterY = 0f
 
-    // Spacebar cursor trackpad mechanical carriage slide
+    // Spacebar cursor trackpad horizontal slide + downward press compression
     private var carriageSlidePx = 0f
     private var carriageSlideTargetPx = 0f
+    private var carriageCompressPx = 0f
 
     // Multi-touch pointer tracking
     private data class PointerState(
@@ -167,13 +172,13 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                     k.ghostHoldFrames > 0
                 val targetPress = if (isDown) 1f else 0f
 
-                // 2nd-order underdamped mechanical spring for authentic typewriter lever bounce
-                val stiffness = if (targetPress > k.pressProgress) 0.44f else 0.28f
-                val damping = 0.64f
+                // 2nd-order underdamped mechanical spring: crisp bottom-out + lively upward overshoot bounce on release!
+                val stiffness = if (targetPress > k.pressProgress) 0.54f else 0.31f
+                val damping = if (targetPress > k.pressProgress) 0.62f else 0.68f
                 val accel = (targetPress - k.pressProgress) * stiffness
                 k.pressVelocity = (k.pressVelocity + accel) * damping
-                k.pressProgress = (k.pressProgress + k.pressVelocity).coerceIn(-0.14f, 1.12f)
-                if (abs(targetPress - k.pressProgress) > 0.008f || abs(k.pressVelocity) > 0.008f) {
+                k.pressProgress = (k.pressProgress + k.pressVelocity).coerceIn(-0.14f, 1.08f)
+                if (abs(targetPress - k.pressProgress) > 0.006f || abs(k.pressVelocity) > 0.006f) {
                     needsMore = true
                 } else {
                     k.pressProgress = targetPress
@@ -182,8 +187,8 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
                 // Lateral mechanical lever pendulum swing
                 if (k.swingAmp > 0.015f) {
-                    k.swingPhase += 0.62f
-                    k.swingAmp *= 0.85f
+                    k.swingPhase += 0.64f
+                    k.swingAmp *= 0.84f
                     needsMore = true
                 } else {
                     k.swingAmp = 0f
@@ -197,7 +202,17 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 }
             }
 
-            // Release ghost-triggered steel rods smoothly when no active hold remains
+            // Track Spacebar downward compression on the under-spacebar stamped spring clamps!
+            val spaceKey = laidOutKeys.firstOrNull { it.spec.action == KeyAction.SPACE }
+            val targetCompress = (spaceKey?.pressProgress ?: 0f).coerceIn(-0.12f, 1.0f) * dp(3.8f)
+            if (abs(targetCompress - carriageCompressPx) > 0.05f) {
+                carriageCompressPx += (targetCompress - carriageCompressPx) * 0.55f
+                needsMore = true
+            } else {
+                carriageCompressPx = targetCompress
+            }
+
+            // Release ghost-triggered steel shafts smoothly when no active hold remains
             var anyGhostHeld = false
             for (k in laidOutKeys) {
                 if (k.ghostHoldFrames > 0) {
@@ -206,14 +221,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 }
             }
             if (!anyGhostHeld && activePointers.isEmpty() && pinnedPressedKeyId == null) {
-                for (i in 0 until rodCount) rodTargets[i] = 0f
+                for (i in 0 until shaftCount) rodTargets[i] = 0f
             }
 
-            // Animate 17 steel typebar rods + slot impact glints
-            for (i in 0 until rodCount) {
+            // Animate 19 steel draw-link shafts (positive Y = downward pull exposing top dark slot cavity!)
+            for (i in 0 until shaftCount) {
                 val rd = rodTargets[i] - rodOffsets[i]
                 if (abs(rd) > 0.08f) {
-                    rodOffsets[i] += rd * (if (rodTargets[i] < rodOffsets[i]) 0.58f else 0.28f)
+                    rodOffsets[i] += rd * (if (rodTargets[i] > rodOffsets[i]) 0.60f else 0.30f)
                     needsMore = true
                 } else {
                     rodOffsets[i] = rodTargets[i]
@@ -319,14 +334,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         } ?: return
 
         key.ghostHoldFrames = 5
-        key.pressVelocity = 0.42f
-        key.swingAmp = 1.0f
+        key.pressVelocity = 0.45f
+        key.swingAmp = 0.85f
         key.swingPhase = 0f
         key.swingDir = if (key.visualRect.centerX() < width * 0.5f) -1f else 1f
         for (r in key.linkedRods) {
-            if (r in 0 until rodCount) {
-                rodTargets[r] = -dp(5.4f)
-                rodGlint[r] = 1.0f
+            if (r in 0 until shaftCount) {
+                rodTargets[r] = dp(5.2f)  // Downward draw-link pull!
+                rodGlint[r] = 0.85f
             }
         }
         kickAnimation()
@@ -346,11 +361,11 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     }
 
     /**
-     * Deterministically depresses a keycap + snaps its linked steel typebars (used for live demo & screenshots).
+     * Deterministically depresses a keycap + pulls its linked steel draw-link downward (for live demo & screenshots).
      */
     fun setPinnedPressedKey(keyId: String?) {
         pinnedPressedKeyId = keyId
-        for (i in 0 until rodCount) {
+        for (i in 0 until shaftCount) {
             rodTargets[i] = 0f
             rodOffsets[i] = 0f
             rodGlint[i] = 0f
@@ -359,10 +374,10 @@ class TypewriterKeyboardView @JvmOverloads constructor(
             if (keyId != null && k.spec.id == keyId) {
                 k.pressProgress = 1f
                 for (r in k.linkedRods) {
-                    if (r in 0 until rodCount) {
-                        rodTargets[r] = -dp(5.2f)
-                        rodOffsets[r] = -dp(5.2f)
-                        rodGlint[r] = 0.85f
+                    if (r in 0 until shaftCount) {
+                        rodTargets[r] = dp(5.2f)
+                        rodOffsets[r] = dp(5.2f)
+                        rodGlint[r] = 0.7f
                     }
                 }
             } else {
@@ -401,18 +416,11 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         }
         keyboardContentRight = keyboardContentLeft + effectiveWidth
 
-        // Top mechanical comb-slot bay (matches the 17 dark vertical slots above Q..P!)
+        // Top mechanical comb-slot bay (15 inner comb slots at 1.5..8.5*colStep + 4 outer flank shafts at 0.5, 1.0, 9.0, 9.5!)
         slotBayTop = dp(8f)
         slotBayBottom = slotBayTop + dp(28f)
 
-        val rodSpanLeft = keyboardContentLeft + effectiveWidth * 0.165f
-        val rodSpanRight = keyboardContentLeft + effectiveWidth * 0.835f
-        val rodStep = (rodSpanRight - rodSpanLeft) / (rodCount - 1)
-        for (i in 0 until rodCount) {
-            rodX[i] = rodSpanLeft + i * rodStep
-        }
-
-        // Reserve bottom space for under-spacebar carriage brackets (~22dp) + Globe/Mic utility bar (~48dp)
+        // Reserve bottom space for under-spacebar carriage brackets (~24dp) + Globe/Mic utility bar (~48dp)
         val bottomUtilityHeight = dp(48f)
         val underSpaceBay = dp(24f)
         val keyAreaTop = slotBayBottom + dp(4f)
@@ -427,9 +435,27 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         val t9FilterWidth = if (inputMode.isT9 && keyboardPage == KeyboardPage.MAIN) effectiveWidth * 0.17f else 0f
         val rowAreaLeft = keyboardContentLeft + t9FilterWidth
         val rowAreaWidth = effectiveWidth - t9FilterWidth
+        val colStep = rowAreaWidth / 10f
 
-        val baseCircleDiameter = min(effectiveWidth / 10.28f, rowHeight * 0.90f)
-        val vGap = max(dp(3.5f), (rowHeight - baseCircleDiameter) * 0.5f)
+        // Exact 19 vertical mechanical shafts aligned 1:1 with the sacred 10-column grid (0.5, 1.0, 1.5, ..., 9.5)
+        for (i in 0 until shaftCount) {
+            rodX[i] = rowAreaLeft + (0.5f + i * 0.5f) * colStep
+        }
+
+        // Sacred Uniform Diameter D for ALL circular keys AND uniform height H = D for ALL stadium pills!
+        val uniformD = min(colStep * 0.892f, rowHeight * 0.885f)
+        val halfD = uniformD * 0.5f
+        val gap = (colStep - uniformD).coerceAtLeast(dp(3.0f))
+        val leftEdgeL0 = rowAreaLeft + 0.5f * colStep - halfD
+        val rightEdgeR0 = rowAreaLeft + 9.5f * colStep + halfD
+
+        // Track row center Ys for machined clevis collar placement
+        row1CenterY = keyAreaTop + 0.5f * rowHeight
+        row2CenterY = keyAreaTop + min(1.5f, rowCount - 0.5f) * rowHeight
+        row3CenterY = keyAreaTop + min(2.5f, rowCount - 0.5f) * rowHeight
+        row4CenterY = keyAreaTop + (rowCount - 0.5f) * rowHeight
+
+        val isStandardGrid = !inputMode.isT9 || keyboardPage != KeyboardPage.MAIN
 
         for (rIdx in rows.indices) {
             val row = rows[rIdx]
@@ -437,26 +463,100 @@ class TypewriterKeyboardView @JvmOverloads constructor(
             val rowBottom = rowTop + rowHeight
             val cy = (rowTop + rowBottom) * 0.5f
 
-            val isQwertyRow2 = !inputMode.isT9 && keyboardPage == KeyboardPage.MAIN &&
-                row.size == 9 && row.first().id == "k_A"
-
-            if (isQwertyRow2) {
-                // Row 2 (A..L): 9 centered circular keys staggered by half a column step
-                val colStep = rowAreaWidth / 10f
-                val startX = rowAreaLeft + colStep * 0.5f
+            if (isStandardGrid && row.size == 10 && row.all { it.shape == KeyShape.CIRCLE }) {
+                // 10-key circular row (Number Row, Q..P, Symbols R1/R2)
                 for (cIdx in row.indices) {
                     val spec = row[cIdx]
-                    val cx = startX + (cIdx + 0.5f) * colStep
-                    val rad = baseCircleDiameter * 0.485f
-                    val vis = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
-                    val hitLeft = if (cIdx == 0) rowAreaLeft else startX + cIdx * colStep
-                    val hitRight = if (cIdx == row.lastIndex) rowAreaLeft + rowAreaWidth else startX + (cIdx + 1) * colStep
-                    val hit = RectF(hitLeft, rowTop, hitRight, rowBottom)
+                    val cx = rowAreaLeft + (cIdx + 0.5f) * colStep
+                    val vis = RectF(cx - halfD, cy - halfD, cx + halfD, cy + halfD)
+                    val hit = RectF(rowAreaLeft + cIdx * colStep, rowTop, rowAreaLeft + (cIdx + 1) * colStep, rowBottom)
                     laidOutKeys.add(LaidOutKey(spec, rIdx, vis, hit, findLinkedRods(cx)))
                 }
+            } else if (isStandardGrid && row.size == 9 && row.all { it.shape == KeyShape.CIRCLE }) {
+                // 9-key staggered circular row (A..L): centers at 1.0, 2.0, ..., 9.0 * colStep
+                for (cIdx in row.indices) {
+                    val spec = row[cIdx]
+                    val cx = rowAreaLeft + (cIdx + 1.0f) * colStep
+                    val vis = RectF(cx - halfD, cy - halfD, cx + halfD, cy + halfD)
+                    val hitLeft = if (cIdx == 0) rowAreaLeft else rowAreaLeft + (cIdx + 0.5f) * colStep
+                    val hitRight = if (cIdx == row.lastIndex) rowAreaLeft + rowAreaWidth else rowAreaLeft + (cIdx + 1.5f) * colStep
+                    laidOutKeys.add(LaidOutKey(spec, rIdx, vis, RectF(hitLeft, rowTop, hitRight, rowBottom), findLinkedRods(cx)))
+                }
+            } else if (isStandardGrid && row.size == 9 && row.first().shape == KeyShape.STADIUM_PILL && row.last().shape == KeyShape.STADIUM_PILL) {
+                // Row 3 (⇧ / #+=, 7 circular keys Z..M aligned directly under S..K at 2.0..8.0, ⌫ Red Delete!)
+                val zLeft = rowAreaLeft + 2.0f * colStep - halfD
+                val mRight = rowAreaLeft + 8.0f * colStep + halfD
+                // Left Modifier Pill (⇧ or #+=): aligns flush with Q.left, exact same height D!
+                val leftSpec = row[0]
+                val leftPillVis = RectF(leftEdgeL0, cy - halfD, zLeft - gap, cy + halfD)
+                val leftPillHit = RectF(rowAreaLeft, rowTop, rowAreaLeft + 1.5f * colStep, rowBottom)
+                laidOutKeys.add(LaidOutKey(leftSpec, rIdx, leftPillVis, leftPillHit, intArrayOf(0, 1)))
+
+                // 7 Middle Circles (Z..M): IDENTICAL diameter D, 100% vertically aligned under S..K!
+                for (mIdx in 0 until 7) {
+                    val spec = row[mIdx + 1]
+                    val cx = rowAreaLeft + (mIdx + 2.0f) * colStep
+                    val vis = RectF(cx - halfD, cy - halfD, cx + halfD, cy + halfD)
+                    val hit = RectF(rowAreaLeft + (mIdx + 1.5f) * colStep, rowTop, rowAreaLeft + (mIdx + 2.5f) * colStep, rowBottom)
+                    laidOutKeys.add(LaidOutKey(spec, rIdx, vis, hit, findLinkedRods(cx)))
+                }
+
+                // Right Red Delete Pill (⌫): exact mirror of ⇧, flush with P.right, exact same height D!
+                val rightSpec = row[8]
+                val rightPillVis = RectF(mRight + gap, cy - halfD, rightEdgeR0, cy + halfD)
+                val rightPillHit = RectF(rowAreaLeft + 8.5f * colStep, rowTop, rowAreaLeft + rowAreaWidth, rowBottom)
+                laidOutKeys.add(LaidOutKey(rightSpec, rIdx, rightPillVis, rightPillHit, intArrayOf(17, 18)))
+            } else if (isStandardGrid && row.size == 4 && row[2].action == KeyAction.SPACE) {
+                // Row 4 (123, 😊 aligned under S & Z, Spacebar from X.left to 6.72, Return flush with P.right — ALL height D!)
+                val zLeft = rowAreaLeft + 2.0f * colStep - halfD
+                val emojiCx = rowAreaLeft + 2.0f * colStep
+                val spaceLeft = rowAreaLeft + 3.0f * colStep - halfD
+                val spaceRight = rowAreaLeft + 6.74f * colStep
+                val enterLeft = spaceRight + gap
+
+                // 123 / ABC pill: exact same [L0 .. zLeft - gap] & height D as Shift directly above!
+                laidOutKeys.add(
+                    LaidOutKey(
+                        row[0], rIdx,
+                        RectF(leftEdgeL0, cy - halfD, zLeft - gap, cy + halfD),
+                        RectF(rowAreaLeft, rowTop, rowAreaLeft + 1.5f * colStep, rowBottom),
+                        intArrayOf(0, 1)
+                    )
+                )
+                // 😊 circular key: exact diameter D, aligned 100% vertically beneath S and Z!
+                laidOutKeys.add(
+                    LaidOutKey(
+                        row[1], rIdx,
+                        RectF(emojiCx - halfD, cy - halfD, emojiCx + halfD, cy + halfD),
+                        RectF(rowAreaLeft + 1.5f * colStep, rowTop, rowAreaLeft + 2.5f * colStep, rowBottom),
+                        findLinkedRods(emojiCx)
+                    )
+                )
+                // Spacebar: exact height D, spans cleanly from X.left to 6.74*colStep!
+                val spVis = RectF(spaceLeft, cy - halfD, spaceRight, cy + halfD)
+                spacebarVisualRect = RectF(spVis)
+                laidOutKeys.add(
+                    LaidOutKey(
+                        row[2], rIdx,
+                        spVis,
+                        RectF(rowAreaLeft + 2.5f * colStep, rowTop, spaceRight + gap * 0.5f, rowBottom),
+                        intArrayOf(5, 7, 11, 13)
+                    )
+                )
+                // Return key (⏎): exact height D, flush right with ⌫ and P!
+                laidOutKeys.add(
+                    LaidOutKey(
+                        row[3], rIdx,
+                        RectF(enterLeft, cy - halfD, rightEdgeR0, cy + halfD),
+                        RectF(spaceRight + gap * 0.5f, rowTop, rowAreaLeft + rowAreaWidth, rowBottom),
+                        intArrayOf(15, 17, 18)
+                    )
+                )
             } else {
+                // Retro 9-Key T9 Cash-Register Layout
                 val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat()
                 var cursorX = rowAreaLeft
+                val vGap = max(dp(3.5f), (rowHeight - uniformD) * 0.5f)
                 for (cIdx in row.indices) {
                     val spec = row[cIdx]
                     val cellW = rowAreaWidth * (spec.weight / totalWeight)
@@ -465,18 +565,18 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
                     val vis = when (spec.shape) {
                         KeyShape.CIRCLE -> {
-                            val d = min(cellW - dp(3.5f), baseCircleDiameter)
-                            val rad = d * 0.485f
+                            val d = min(cellW - dp(3.5f), uniformD)
+                            val rad = d * 0.5f
                             RectF(cx - rad, cy - rad, cx + rad, cy + rad)
                         }
                         KeyShape.STADIUM_PILL -> {
                             val hPad = dp(3.2f)
-                            val pillH = min(rowHeight - vGap * 1.4f, baseCircleDiameter * 0.94f)
+                            val pillH = min(rowHeight - vGap * 1.2f, uniformD)
                             RectF(cursorX + hPad, cy - pillH * 0.5f, cursorX + cellW - hPad, cy + pillH * 0.5f)
                         }
                         KeyShape.ROUNDED_SQUARE -> {
-                            val hPad = dp(4.2f)
-                            val vPad = dp(4.0f)
+                            val hPad = dp(4.0f)
+                            val vPad = dp(3.8f)
                             RectF(cursorX + hPad, rowTop + vPad, cursorX + cellW - hPad, rowBottom - vPad)
                         }
                     }
@@ -544,18 +644,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     private fun findLinkedRods(cx: Float): IntArray {
         var bestIdx = 0
         var bestDist = Float.MAX_VALUE
-        for (i in 0 until rodCount) {
+        for (i in 0 until shaftCount) {
             val d = abs(rodX[i] - cx)
             if (d < bestDist) {
                 bestDist = d
                 bestIdx = i
             }
         }
-        return if (bestIdx + 1 < rodCount && abs(rodX[bestIdx + 1] - cx) < dp(12f)) {
-            intArrayOf(bestIdx, bestIdx + 1)
-        } else {
-            intArrayOf(bestIdx)
-        }
+        return intArrayOf(bestIdx)
     }
 
     // ==================== RENDERING ====================
@@ -609,63 +705,76 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     }
 
     private fun drawMechanicalTypebarsAndSlots(canvas: Canvas, sprites: PbrAssetPack.ThemeSprites) {
-        val slotW = dp(7.8f)
+        val slotW = dp(7.4f)
         val slotH = dp(21.5f)
-        val rodW = dp(4.4f)
-        val rodBottomY = keysBottomY - dp(2f)
+        val rodW = dp(4.1f)
+        val rodBottomY = keysBottomY - dp(3f)
 
-        // Outer flank linkage stems behind Q->A->Shift->123 and P->L->Backspace->Enter
-        val flankXs = if (inputMode.isT9 && keyboardPage == KeyboardPage.MAIN) {
-            floatArrayOf(
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.875f,
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.932f
-            )
-        } else {
-            floatArrayOf(
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.068f,
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.125f,
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.875f,
-                keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.932f
-            )
-        }
-        val flankTopY = slotBayBottom + dp(16f)
-        for (fx in flankXs) {
-            drawSteelRod(canvas, sprites, fx, flankTopY, rodBottomY - dp(8f), rodW * 0.92f)
-        }
-
-        // Individual vertical key stems tucked neatly behind each keycap connecting down into the chassis
-        for (k in laidOutKeys) {
-            if (k.spec.action == KeyAction.SPACE || k.spec.action == KeyAction.ENTER) continue
-            val cx = k.visualRect.centerX()
-            val stemTop = max(slotBayBottom + dp(2f), k.visualRect.centerY() - dp(10f))
-            val stemBottom = min(rodBottomY, k.visualRect.bottom + dp(6f))
-            drawSteelRod(canvas, sprites, cx, stemTop, stemBottom, rodW * 0.78f)
-        }
-
-        // 17 Upper CNC-Machined Comb Slots + Full-Length Brushed Steel Typebar Rods
-        for (i in 0 until rodCount) {
+        // 19 Exact Vertical Shafts aligned 1:1 behind every key column!
+        // Indices 2..16 (15 shafts: 1.5..8.5 * colStep) emerge from the 15 CNC comb slots at the top.
+        // Indices 0, 1 (Q, A / Shift / 123) and 17, 18 (L, P / Delete / Enter) are flank guide shafts with clevis lugs.
+        val isT9 = inputMode.isT9 && keyboardPage == KeyboardPage.MAIN
+        for (i in 0 until shaftCount) {
+            if (isT9 && i < 2) continue
             val rx = rodX[i]
-            val offset = rodOffsets[i]
-            val sLeft = rx - slotW * 0.5f
-            val sTop = slotBayTop - dp(1.5f)
-            val sRight = rx + slotW * 0.5f
-            val sBottom = sTop + slotH
+            val pullDown = rodOffsets[i] // positive Y = downward draw-link pull!
+            val isInnerCombSlot = i in 2..16
 
-            // Real Nano Banana CNC-chamfered dark vertical slot sprite
-            reusableRect.set(sLeft, sTop, sRight, sBottom)
-            spritePaint.alpha = 255
-            canvas.drawBitmap(sprites.slotUnit, null, reusableRect, spritePaint)
+            if (isInnerCombSlot) {
+                val sLeft = rx - slotW * 0.5f
+                val sTop = slotBayTop - dp(1.5f)
+                val sRight = rx + slotW * 0.5f
+                val sBottom = sTop + slotH
 
-            // Subtle metallic hammer glint inside the slot when linked key strikes
-            if (rodGlint[i] > 0.05f) {
-                fillPaint.shader = null
-                fillPaint.color = adjustAlpha(palette.slotGlintColor, (rodGlint[i] * 170).toInt())
-                canvas.drawCircle(rx, sTop + dp(5.5f), dp(2.2f), fillPaint)
+                // Real Nano Banana CNC-chamfered dark vertical slot sprite
+                reusableRect.set(sLeft, sTop, sRight, sBottom)
+                spritePaint.alpha = 255
+                canvas.drawBitmap(sprites.slotUnit, null, reusableRect, spritePaint)
+
+                // Draw-link steel rod slides DOWNWARD inside the dark comb slot when its key is pressed (Video 2 60fps!)
+                val rodStartY = (sTop + dp(4.2f) + pullDown).coerceIn(sTop + dp(2.0f), sBottom - dp(4.0f))
+                drawSteelRod(canvas, sprites, rx, rodStartY, rodBottomY, rodW)
+
+                // Subtle specular micro-glint on the curved hook head inside the slot
+                if (rodGlint[i] > 0.05f) {
+                    fillPaint.shader = null
+                    fillPaint.color = adjustAlpha(palette.slotGlintColor, (rodGlint[i] * 145).toInt())
+                    canvas.drawCircle(rx, rodStartY + dp(1.5f), dp(1.8f), fillPaint)
+                }
+
+                // Miniature machined clevis collars & coiled return spring rings visible between rows (matches Video 2!)
+                if (i % 2 == 1) {
+                    drawClevisCollar(canvas, rx, (row2CenterY + row3CenterY) * 0.5f + pullDown * 0.65f, rodW * 1.45f)
+                }
+                if (i == 5 || i == 11) {
+                    drawMicroCoilSpring(canvas, rx, (row3CenterY + row4CenterY) * 0.5f + pullDown * 0.5f, rodW * 1.35f)
+                }
+            } else {
+                // Outer flank linkage shafts (Q/A/Shift/123 on left, L/P/Delete/Enter on right)
+                val topY = (if (i == 0 || i == 18) row1CenterY else row2CenterY - dp(6f)) + pullDown * 0.7f
+                drawSteelRod(canvas, sprites, rx, topY, rodBottomY - dp(4f), rodW * 0.92f)
+                drawClevisCollar(canvas, rx, row2CenterY + pullDown * 0.65f, rodW * 1.55f)
             }
+        }
+    }
 
-            // Real brushed stainless-steel cylindrical typebar emerging out of the dark CNC slot
-            val rodStartY = (sTop + dp(6.0f) + offset).coerceAtLeast(sTop + dp(2.2f))
-            drawSteelRod(canvas, sprites, rx, rodStartY, rodBottomY, rodW)
+    private fun drawClevisCollar(canvas: Canvas, cx: Float, cy: Float, w: Float) {
+        val h = dp(4.2f)
+        fillPaint.shader = null
+        fillPaint.color = adjustAlpha(palette.rodShadowEdge, 195)
+        reusableRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f)
+        canvas.drawRoundRect(reusableRect, dp(1.4f), dp(1.4f), fillPaint)
+        fillPaint.color = adjustAlpha(palette.rodHighlight, 165)
+        canvas.drawRect(cx - w * 0.35f, cy - dp(0.7f), cx + w * 0.35f, cy + dp(0.7f), fillPaint)
+    }
+
+    private fun drawMicroCoilSpring(canvas: Canvas, cx: Float, cy: Float, w: Float) {
+        strokePaint.color = if (palette.isDark) 0xFFB89E68.toInt() else 0xFF5A606A.toInt()
+        strokePaint.strokeWidth = dp(1.05f)
+        val half = w * 0.55f
+        for (k in -2..2) {
+            val y = cy + k * dp(2.1f)
+            canvas.drawLine(cx - half, y - dp(0.6f), cx + half, y + dp(0.6f), strokePaint)
         }
     }
 
@@ -694,15 +803,16 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
     private fun drawUnderSpacebarCarriage(canvas: Canvas, sprites: PbrAssetPack.ThemeSprites) {
         if (spacebarVisualRect.isEmpty) return
-        val baseY = spacebarVisualRect.bottom - dp(8f)
+        // Compresses downward when Spacebar is pressed + glides horizontally during cursor drag!
+        val baseY = spacebarVisualRect.bottom - dp(8.5f) + carriageCompressPx
         val spW = spacebarVisualRect.width()
         val spLeft = spacebarVisualRect.left + carriageSlidePx
 
         // Two real Nano Banana stamped stainless-steel U-bracket spring clamps (with contoured softbox shadows baked in!)
         val clampW = (spW * 0.36f).coerceIn(dp(52f), dp(74f))
         val clampH = clampW * (sprites.carriageClamp.height.toFloat() / sprites.carriageClamp.width.toFloat())
-        val leftCx = spLeft + spW * 0.21f
-        val rightCx = spLeft + spW * 0.79f
+        val leftCx = spLeft + spW * 0.22f
+        val rightCx = spLeft + spW * 0.78f
 
         for (cx in floatArrayOf(leftCx, rightCx)) {
             reusableRect.set(cx - clampW * 0.5f, baseY, cx + clampW * 0.5f, baseY + clampH)
@@ -716,11 +826,12 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         val lift = key.swipeLiftProgress
         val spec = key.spec
 
-        // Physical key travel: +4.8dp drop, slight scale-in, and subtle lateral pendulum swing ("the keys swing as you type")
+        // Physical key travel: +5.0dp drop, authentic 0.935x perspective depth shrinkage (Video 2 60fps!),
+        // + upward overshoot micro-pop on release + subtle lateral pendulum swing!
         val rawP = key.pressProgress
-        val dropY = rawP * dp(4.8f) - lift * dp(3.0f)
-        val swingDx = kotlin.math.sin(key.swingPhase.toDouble()).toFloat() * key.swingAmp * dp(1.85f) * key.swingDir
-        val scale = 1f - p * 0.048f
+        val dropY = rawP * dp(5.0f) - lift * dp(3.0f)
+        val swingDx = kotlin.math.sin(key.swingPhase.toDouble()).toFloat() * key.swingAmp * dp(1.45f) * key.swingDir
+        val scale = (1f - rawP * 0.065f).coerceIn(0.925f, 1.015f)
 
         val cx = key.visualRect.centerX() + swingDx
         val cy = key.visualRect.centerY() + dropY
@@ -760,7 +871,7 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
         when (spec.action) {
             KeyAction.SHIFT -> {
-                drawShiftArrowIcon(canvas, cx, cy, r.height() * 0.36f, iconColor)
+                drawShiftArrowIcon(canvas, cx, cy, r.height() * 0.31f, iconColor)
                 // Tiny glowing mechanical LED indicator when Shift/Caps is active
                 if (shiftState != ShiftState.OFF) {
                     fillPaint.color = palette.capsLedActive
@@ -769,13 +880,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 }
             }
             KeyAction.BACKSPACE -> {
-                drawBackspaceVectorIcon(canvas, cx, cy, r.height() * 0.36f, iconColor)
+                // Compact, well-balanced Braun delete tag icon with generous red acrylic breathing room (Video 2!)
+                drawBackspaceVectorIcon(canvas, cx, cy, r.height() * 0.28f, iconColor)
             }
             KeyAction.EMOJI_PANEL -> {
-                drawSmileyVectorIcon(canvas, cx, cy, r.height() * 0.34f, iconColor)
+                drawSmileyVectorIcon(canvas, cx, cy, r.height() * 0.32f, iconColor)
             }
             KeyAction.ENTER -> {
-                drawReturnVectorIcon(canvas, cx, cy, r.height() * 0.36f, iconColor)
+                drawReturnVectorIcon(canvas, cx, cy, r.height() * 0.31f, iconColor)
             }
             KeyAction.SPACE -> {
                 // Keep ultra-clean unmarked porcelain spacebar matching the reference image!
@@ -849,25 +961,25 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     }
 
     private fun drawBackspaceVectorIcon(canvas: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
-        val w = s * 1.35f
-        val h = s * 0.88f
+        val w = s * 1.38f
+        val h = s * 0.90f
         reusablePath.reset()
         reusablePath.moveTo(cx - w, cy)
-        reusablePath.lineTo(cx - w * 0.38f, cy - h)
-        reusablePath.lineTo(cx + w * 0.92f, cy - h)
-        reusablePath.lineTo(cx + w * 0.92f, cy + h)
-        reusablePath.lineTo(cx - w * 0.38f, cy + h)
+        reusablePath.lineTo(cx - w * 0.36f, cy - h)
+        reusablePath.lineTo(cx + w * 0.88f, cy - h)
+        reusablePath.lineTo(cx + w * 0.88f, cy + h)
+        reusablePath.lineTo(cx - w * 0.36f, cy + h)
         reusablePath.close()
 
         strokePaint.color = color
-        strokePaint.strokeWidth = dp(1.75f)
+        strokePaint.strokeWidth = dp(1.60f)
         strokePaint.strokeJoin = Paint.Join.ROUND
         strokePaint.strokeCap = Paint.Cap.ROUND
         canvas.drawPath(reusablePath, strokePaint)
 
-        // Inner '×' cross
-        val xc = cx + w * 0.25f
-        val xr = s * 0.34f
+        // Compact crisp '×' inside tag
+        val xc = cx + w * 0.24f
+        val xr = s * 0.32f
         canvas.drawLine(xc - xr, cy - xr, xc + xr, cy + xr, strokePaint)
         canvas.drawLine(xc + xr, cy - xr, xc - xr, cy + xr, strokePaint)
     }
@@ -1014,14 +1126,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 val state = PointerState(hitKey, x, y, x)
                 activePointers[pointerId] = state
 
-                // Trigger physical rod upward snap + slot hammer glint + lever swing + immediate sound/haptics!
-                hitKey.swingAmp = 0.95f
+                // Trigger DOWNWARD draw-link shaft pull + subtle lever swing + immediate sound/haptics!
+                hitKey.swingAmp = 0.85f
                 hitKey.swingPhase = 0f
                 hitKey.swingDir = if (x >= hitKey.visualRect.centerX()) 1f else -1f
                 for (r in hitKey.linkedRods) {
-                    if (r in 0 until rodCount) {
-                        rodTargets[r] = -dp(5.2f)
-                        rodGlint[r] = 1.0f
+                    if (r in 0 until shaftCount) {
+                        rodTargets[r] = dp(5.2f)
+                        rodGlint[r] = 0.85f
                     }
                 }
                 listener?.onKeyPressFeedback(hitKey.spec)
@@ -1095,7 +1207,9 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                     carriageSlideTargetPx = 0f
                 }
 
-                // Release linked steel rods if no other active pointer holds them
+                // Give keycap a crisp upward spring release impulse for tactile rebound pop!
+                st.key.pressVelocity = -0.26f
+                // Release linked steel shafts if no other active pointer holds them
                 recomputeRodTargets()
                 kickAnimation()
 
@@ -1178,10 +1292,10 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     }
 
     private fun recomputeRodTargets() {
-        for (i in 0 until rodCount) rodTargets[i] = 0f
+        for (i in 0 until shaftCount) rodTargets[i] = 0f
         for (st in activePointers.values) {
             for (r in st.key.linkedRods) {
-                if (r in 0 until rodCount) rodTargets[r] = -dp(5.2f)
+                if (r in 0 until shaftCount) rodTargets[r] = dp(5.2f)
             }
         }
     }
