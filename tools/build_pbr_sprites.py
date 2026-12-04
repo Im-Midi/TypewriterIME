@@ -17,12 +17,12 @@ from scipy.ndimage import gaussian_filter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "app", "src", "main", "res", "drawable-nodpi")
-BRAIN_DIR = r"C:\Users\Administrator\.gemini\antigravity\brain\7a5348a9-bf53-4e2a-8abb-d9848665a345"
-SCRATCH_DIR = os.path.join(BRAIN_DIR, "scratch")
+SOURCE_DIR = os.environ.get("PBR_SOURCE_DIR", os.path.join(ROOT, "tools", "pbr_sources"))
+SCRATCH_DIR = os.path.join(ROOT, "build", "pbr_scratch")
 
-IMG_OLIVETTI = os.path.join(BRAIN_DIR, "vintage_typewriter_keycaps_blank_1796385178684.jpg")
-IMG_DARK = os.path.join(BRAIN_DIR, "vintage_typewriter_keycaps_blank_triangle_1796385176620.jpg")
-IMG_HARDWARE = os.path.join(BRAIN_DIR, "typewriter_metal_hardware_flatlay_1796385178319.jpg")
+IMG_OLIVETTI = os.path.join(SOURCE_DIR, "keycaps_olivetti_crimson.jpg")
+IMG_DARK = os.path.join(SOURCE_DIR, "keycaps_noir_leica.jpg")
+IMG_HARDWARE = os.path.join(SOURCE_DIR, "metal_hardware_flatlay.jpg")
 
 
 def load_rgb(path: str) -> np.ndarray:

@@ -4,7 +4,7 @@
 
 **把精密机械打字机装进现代安卓手机——复古工业拟物美学 × 现代大众中英输入习惯 × 👻 幽灵语音代打**
 
-[English README](README_EN.md) · [参与贡献](CONTRIBUTING.md) · [开源协议 (MIT)](LICENSE) · [第三方词库声明](NOTICE.md)
+[在线交互试打](https://im-midi.github.io/TypewriterIME/preview/) · [下载最新 APK](https://github.com/Im-Midi/TypewriterIME/releases/latest) · [English README](README_EN.md) · [参与贡献](CONTRIBUTING.md) · [开源协议 (MIT)](LICENSE) · [第三方词库声明](NOTICE.md)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Version: v1.3.0](https://img.shields.io/badge/Version-v1.3.0-252931.svg)
@@ -32,7 +32,7 @@
 ### 1. Nano Banana 实物级 PBR 材质贴图 × 10 列 19 轴机械联动物理
 * **纤细滚边不锈钢 × 丝缎哑光亚克力**：键帽、CNC 铣槽、拉丝钢连杆与带弹簧螺丝的冲压金属平衡卡扣均采用 90° 正俯视微距摄影级 PBR RGBA 精灵切片（支持零畸变三段式胶囊合成与预烘焙棚拍双层高斯软投影），将金属边框精雕至纤细 `11.5%` 比例并彻底消除内圈暗沟，平铺真实喷砂铝微颗粒机身。
 * **10 列 × 19 轴黄金对齐网格 + 真实下坠连杆联动（The keys swing as you type）**：全部圆键与胶囊键（`⇧`、`123`、红色 `⌫`、空格、`⏎`）共享统一键高 `D`，实现 `S-Z-😊` 严格垂直对齐与左右精准镜像；按下任意键帽时，键帽呈 `0.935×` 透视缩放并下沉 `+5.0dp`，对应列不锈钢连杆在顶部 CNC 暗槽内**真实向下拉动 `+5.2dp`**（露出上方更深暗槽腔体并带动连杆套环与微螺旋弹簧位移），空格键同步下压底部双冲压卡扣；松手时触发**二阶欠阻尼弹簧微回弹超调**与摇臂微幅摆动，切换 `123` / `ABC` / 九宫格时整排键帽呈列波浪式起伏。
-* **零依赖交互式网页体验台**：双击打开仓库中的 [`preview/index.html`](preview/index.html) 即可在浏览器中直接按压或用实体键盘试打，支持 0.25× 慢放力学检视、双段 WebAudio 机械音效、空格拖移光标卡扣与 `👻` 幽灵自动打字。
+* **零依赖交互式网页体验台**：点击体验 [**在线交互试打页（GitHub Pages）**](https://im-midi.github.io/TypewriterIME/preview/) 或双击打开仓库中的 [`preview/index.html`](preview/index.html)，即可在浏览器中直接按压或用实体键盘试打，支持 0.25× 慢放力学检视、双段 WebAudio 机械音效、空格拖移光标卡扣与 `👻` 幽灵自动打字。
 * **三套经典工业配色**：
   * **奥利维蒂银白（Olivetti Day）**：浅灰哑光机身 + 陶瓷白银边圆键 + 博朗红退格；
   * **雷明顿熊猫黑键（Remington Noir）**：浅银哑光机身 + 炭黑圆键 + 拉丝枪灰银边 + 酒红退格；
@@ -83,7 +83,7 @@ python tools/build_lexicon.py     # 拉取并编译 MIT 开源中英词库
 ```
 
 ## 安装启用步骤
-1. 安装编译生成的 `TypewriterIME-v1.3.0.apk`；
+1. 从 [GitHub Releases](https://github.com/Im-Midi/TypewriterIME/releases/latest) 下载或本地编译安装 `TypewriterIME-v1.3.0.apk`；
 2. 打开桌面 **打字机输入法** App，按首页引导在系统设置中启用并切换为当前输入法（可选授权麦克风以开启 `👻` 幽灵语音代打）；
 3. 直接在首页的「复古便签试打区」体验敲击、点击「👻 演示幽灵自动敲字」、空格滑移光标与回车「叮」声！
 

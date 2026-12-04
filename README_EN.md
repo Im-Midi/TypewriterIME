@@ -4,7 +4,7 @@
 
 **A tactile 2.5D mechanical typewriter keyboard for Android — vintage industrial aesthetics, swing-lever physics, modern Chinese & English typing habits, and 👻 Haunted Ghost Dictation.**
 
-[中文文档](README.md) · [English](README_EN.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+[Live Interactive Demo](https://im-midi.github.io/TypewriterIME/preview/) · [Download APK](https://github.com/Im-Midi/TypewriterIME/releases/latest) · [中文文档](README.md) · [English](README_EN.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Version: v1.3.0](https://img.shields.io/badge/Version-v1.3.0-252931.svg)
@@ -34,7 +34,7 @@
   - Sacred 10-Column × 19-Shaft Grid with zero-distortion 3-slice stadium pill compositing ensures Shift, `123`, Braun crimson `⌫`, Spacebar, and Return keys share identical height `D` and millimeter-accurate rolled-chrome endcaps with every circular letter key (`S-Z-😊` vertical alignment).
   - Every key strike drives `0.935×` perspective depression (`+5.0dp`), ambient occlusion shading, **authentic downward draw-link rod pull (`+5.2dp` inside the top CNC comb slot)**, Spacebar clamp compression, 2nd-order underdamped **upward release spring overshoot**, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
   - Switching `123` ↔ `ABC` ↔ T9 ripples a staggered column-by-column mechanical basket-shift wave across all keys.
-  - **Interactive Browser Playground**: Open [`preview/index.html`](preview/index.html) directly in any browser to test tactile click/touch & physical keyboard typing, 0.25× slow-motion kinematics inspection, Spacebar clamp trackpad dragging, FFT-calibrated WebAudio synthesis, all 3 colorways, and Haunted Ghost auto-typing.
+  - **Interactive Browser Playground**: Try the [**Live Online Demo (GitHub Pages)**](https://im-midi.github.io/TypewriterIME/preview/) or open [`preview/index.html`](preview/index.html) directly in any browser to test tactile click/touch & physical keyboard typing, 0.25× slow-motion kinematics inspection, Spacebar clamp trackpad dragging, FFT-calibrated WebAudio synthesis, all 3 colorways, and Haunted Ghost auto-typing.
   - **Three Classic Industrial Colorways**:
     - **Olivetti Day**: Silver-white matte chassis + porcelain white circular caps + Braun crimson `⌫`.
     - **Remington Noir**: Cool silver matte chassis + charcoal-black circular caps + gunmetal bezels + burgundy wine-red `⌫`.
