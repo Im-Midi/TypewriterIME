@@ -7,7 +7,7 @@
 [中文文档](README.md) · [English](README_EN.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Version: v1.1.0](https://img.shields.io/badge/Version-v1.1.0-252931.svg)
+![Version: v1.2.0](https://img.shields.io/badge/Version-v1.2.0-252931.svg)
 ![Platform: Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg)
 ![Privacy: 100% Offline](https://img.shields.io/badge/Network_Permission-ZERO-D82C2C.svg)
 
@@ -29,9 +29,10 @@
 
 ## Highlights
 
-- **Pixel-Crafted 2.5D Mechanical Chassis & "The Keys Swing As You Type" Physics**:
-  - 17 machined top comb slots with brushed cylindrical steel typebars extending behind the key matrix.
-  - Every key strike drives underdamped spring depression (`+4.8dp`), tightening drop shadows, steel rod snap-up, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
+- **Photorealistic Nano Banana PBR Texture Engine & "The Keys Swing As You Type" Physics**:
+  - Real studio-macro PBR RGBA sprites for rolled polished stainless-steel bezels, milky-white cast acrylic dishes, CNC-chamfered comb slots, brushed cylindrical steel rods, stamped sheet-metal spring clamps with tiny coils & screws, bead-blasted aluminum micro-grain chassis, and pre-baked multi-radius Gaussian softbox shadows.
+  - Zero-distortion 3-slice stadium pill compositing ensures Shift, Backspace, Spacebar, and Return keys share identical millimeter-accurate rolled-chrome endcaps with every circular letter key.
+  - Every key strike drives underdamped spring depression (`+4.8dp`), ambient occlusion shading, steel rod snap-up, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
   - Switching `123` ↔ `ABC` ↔ T9 ripples a staggered column-by-column mechanical basket-shift wave across all keys.
   - **Three Classic Industrial Colorways**:
     - **Olivetti Day**: Silver-white matte chassis + porcelain white circular caps + Braun crimson `⌫`.

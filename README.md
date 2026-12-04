@@ -7,7 +7,7 @@
 [English README](README_EN.md) · [参与贡献](CONTRIBUTING.md) · [开源协议 (MIT)](LICENSE) · [第三方词库声明](NOTICE.md)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Version: v1.1.0](https://img.shields.io/badge/Version-v1.1.0-252931.svg)
+![Version: v1.2.0](https://img.shields.io/badge/Version-v1.2.0-252931.svg)
 ![Platform: Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg)
 ![Privacy: Zero Network](https://img.shields.io/badge/%E7%BD%91%E7%BB%9C%E6%9D%83%E9%99%90-0_%E7%BA%AF%E7%A6%BB%E7%BA%BF-D82C2C.svg)
 
@@ -29,9 +29,9 @@
 
 ## 核心特性
 
-### 1. 精密 2.5D 机械拟物外观 × 「按键随敲击摆动」弹簧物理
-* **17 槽机械连杆阵列**：顶部机身精密铣槽内伸出圆柱形拉丝钢连杆，贯穿键盘底层。
-* **欠阻尼弹簧下沉 + 摇臂微摆动（The keys swing as you type）**：按下并释放任意键帽时，键帽不仅物理下沉 `+4.8dp`、投影收紧、对应列金属连杆向上抽动，还带有真实的机械连杆微幅横向摆动回弹；切换 `123` / `ABC` / 九宫格时，整排键帽呈列波浪式机械起伏。
+### 1. Nano Banana 实物级 PBR 材质贴图 × 120Hz 动态弹簧摆动物理
+* **镜面滚边不锈钢 × 乳白厚亚克力**：键帽、CNC 铣槽、拉丝钢连杆与带弹簧螺丝的冲压金属平衡卡扣均采用 90° 正俯视微距摄影级 PBR RGBA 精灵切片（支持零畸变三段式胶囊合成与预烘焙棚拍双层高斯软投影），平铺真实喷砂铝微颗粒机身，彻底告别扁平 2D 渐变感。
+* **欠阻尼弹簧下沉 + 摇臂微摆动（The keys swing as you type）**：按下并释放任意键帽时，键帽不仅物理下沉 `+4.8dp`、投影收紧进入环境遮蔽阴影、对应列不锈钢连杆向上抽动，还带有真实的机械连杆微幅横向摆动回弹；切换 `123` / `ABC` / 九宫格时，整排键帽呈列波浪式机械起伏。
 * **三套经典工业配色**：
   * **奥利维蒂银白（Olivetti Day）**：浅灰哑光机身 + 陶瓷白银边圆键 + 博朗红退格；
   * **雷明顿熊猫黑键（Remington Noir）**：浅银哑光机身 + 炭黑圆键 + 拉丝枪灰银边 + 酒红退格；
@@ -82,7 +82,7 @@ python tools/build_lexicon.py     # 拉取并编译 MIT 开源中英词库
 ```
 
 ## 安装启用步骤
-1. 安装编译生成的 `TypewriterIME-v1.1.0.apk`；
+1. 安装编译生成的 `TypewriterIME-v1.2.0.apk`；
 2. 打开桌面 **打字机输入法** App，按首页引导在系统设置中启用并切换为当前输入法（可选授权麦克风以开启 `👻` 幽灵语音代打）；
 3. 直接在首页的「复古便签试打区」体验敲击、点击「👻 演示幽灵自动敲字」、空格滑移光标与回车「叮」声！
 

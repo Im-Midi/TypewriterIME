@@ -79,6 +79,8 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float): Float = v * density
+    private val pbr: PbrAssetPack by lazy { PbrAssetPack.get(context) }
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     // Geometry state
     private val laidOutKeys = ArrayList<LaidOutKey>()
@@ -564,45 +566,53 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // 1. Matte industrial chassis background
+        val sprites = pbr.spritesFor(palette)
+
+        // 1. Real bead-blasted anodized aluminum micro-grain chassis + subtle studio top-left softbox gradient
         fillPaint.alpha = 255
+        fillPaint.shader = sprites.chassisGrainShader
+        canvas.drawRect(0f, 0f, w, h, fillPaint)
         fillPaint.shader = LinearGradient(
-            0f, 0f, 0f, h,
-            intArrayOf(palette.chassisTop, palette.chassisMid, palette.chassisBottom),
-            floatArrayOf(0f, 0.55f, 1f),
+            0f, 0f, w * 0.35f, h,
+            intArrayOf(
+                if (palette.isDark) 0x26FFFFFF else 0x33FFFFFF,
+                0x00000000,
+                if (palette.isDark) 0x45000000 else 0x18151B26
+            ),
+            floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, fillPaint)
         fillPaint.shader = null
 
-        // 2. Mechanical Typebar Bay (17 top dark comb slots + vertical cylindrical brushed-steel rods + flank stems)
-        drawMechanicalTypebarsAndSlots(canvas)
+        // 2. Real Nano Banana CNC-milled comb slots + brushed stainless-steel typebar rods
+        drawMechanicalTypebarsAndSlots(canvas, sprites)
 
-        // 3. Under-Spacebar Stamped-Steel Carriage Bail & 4-Prong Brackets (slides when cursor moves!)
-        drawUnderSpacebarCarriage(canvas)
+        // 3. Real stamped stainless-steel spring U-bracket carriage clamps beneath Spacebar (slides with cursor!)
+        drawUnderSpacebarCarriage(canvas, sprites)
 
         // 4. T9 Left Syllable Filter Column (when in Retro 9-Key mode)
         if (inputMode.isT9 && keyboardPage == KeyboardPage.MAIN) {
             drawT9SyllableColumn(canvas)
         }
 
-        // 5. 2.5D Porcelain & Chrome Keycaps (draw resting keys first, then pressed keys cleanly on top)
+        // 5. Photorealistic PBR Acrylic & Rolled-Chrome Keycaps (resting first, depressed cleanly on top)
         for (k in laidOutKeys) {
-            if (k.pressProgress <= 0.05f) drawKeycap(canvas, k)
+            if (k.pressProgress <= 0.05f) drawKeycap(canvas, k, sprites)
         }
         for (k in laidOutKeys) {
-            if (k.pressProgress > 0.05f) drawKeycap(canvas, k)
+            if (k.pressProgress > 0.05f) drawKeycap(canvas, k, sprites)
         }
 
         // 6. Bottom Minimalist Utility Bar (Globe 🌐, Subtle Mode Pill, Mic 🎤)
         drawBottomUtilityBar(canvas)
     }
 
-    private fun drawMechanicalTypebarsAndSlots(canvas: Canvas) {
-        val slotW = dp(5.2f)
-        val slotH = dp(18f)
-        val rodW = dp(3.6f)
-        val rodBottomY = keysBottomY - dp(4f)
+    private fun drawMechanicalTypebarsAndSlots(canvas: Canvas, sprites: PbrAssetPack.ThemeSprites) {
+        val slotW = dp(7.8f)
+        val slotH = dp(21.5f)
+        val rodW = dp(4.4f)
+        val rodBottomY = keysBottomY - dp(2f)
 
         // Outer flank linkage stems behind Q->A->Shift->123 and P->L->Backspace->Enter
         val flankXs = if (inputMode.isT9 && keyboardPage == KeyboardPage.MAIN) {
@@ -618,9 +628,9 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 keyboardContentLeft + (keyboardContentRight - keyboardContentLeft) * 0.932f
             )
         }
-        val flankTopY = slotBayBottom + dp(18f)
+        val flankTopY = slotBayBottom + dp(16f)
         for (fx in flankXs) {
-            drawSteelRod(canvas, fx, flankTopY, rodBottomY - dp(8f), rodW * 0.92f)
+            drawSteelRod(canvas, sprites, fx, flankTopY, rodBottomY - dp(8f), rodW * 0.92f)
         }
 
         // Individual vertical key stems tucked neatly behind each keycap connecting down into the chassis
@@ -629,131 +639,79 @@ class TypewriterKeyboardView @JvmOverloads constructor(
             val cx = k.visualRect.centerX()
             val stemTop = max(slotBayBottom + dp(2f), k.visualRect.centerY() - dp(10f))
             val stemBottom = min(rodBottomY, k.visualRect.bottom + dp(6f))
-            drawSteelRod(canvas, cx, stemTop, stemBottom, rodW * 0.72f)
+            drawSteelRod(canvas, sprites, cx, stemTop, stemBottom, rodW * 0.78f)
         }
 
-        // 17 Upper Machined Comb Slots + Full-Length Brushed Steel Typebar Rods
+        // 17 Upper CNC-Machined Comb Slots + Full-Length Brushed Steel Typebar Rods
         for (i in 0 until rodCount) {
             val rx = rodX[i]
             val offset = rodOffsets[i]
             val sLeft = rx - slotW * 0.5f
-            val sTop = slotBayTop
+            val sTop = slotBayTop - dp(1.5f)
             val sRight = rx + slotW * 0.5f
-            val sBottom = slotBayTop + slotH
+            val sBottom = sTop + slotH
 
-            // Soft recessed outer metallic bevel rim around slot
-            reusableRect.set(sLeft - dp(0.9f), sTop - dp(0.9f), sRight + dp(0.9f), sBottom + dp(1.2f))
-            fillPaint.color = palette.slotOuterBevel
-            canvas.drawRoundRect(reusableRect, slotW * 0.6f, slotW * 0.6f, fillPaint)
-
-            // Deep dark machined recess cavity
+            // Real Nano Banana CNC-chamfered dark vertical slot sprite
             reusableRect.set(sLeft, sTop, sRight, sBottom)
-            fillPaint.alpha = 255
-            fillPaint.shader = LinearGradient(
-                sLeft, sTop, sLeft, sBottom,
-                palette.slotCavityTop, palette.slotCavityBottom, Shader.TileMode.CLAMP
-            )
-            canvas.drawRoundRect(reusableRect, slotW * 0.5f, slotW * 0.5f, fillPaint)
-            fillPaint.shader = null
+            spritePaint.alpha = 255
+            canvas.drawBitmap(sprites.slotUnit, null, reusableRect, spritePaint)
 
             // Subtle metallic hammer glint inside the slot when linked key strikes
             if (rodGlint[i] > 0.05f) {
+                fillPaint.shader = null
                 fillPaint.color = adjustAlpha(palette.slotGlintColor, (rodGlint[i] * 170).toInt())
-                canvas.drawCircle(rx, sTop + dp(4.5f), dp(2.2f), fillPaint)
+                canvas.drawCircle(rx, sTop + dp(5.5f), dp(2.2f), fillPaint)
             }
 
-            // Cylindrical steel typebar emerging out of the dark slot and extending behind the key matrix
-            val rodStartY = (sTop + dp(5.5f) + offset).coerceAtLeast(sTop + dp(1.8f))
-            drawSteelRod(canvas, rx, rodStartY, rodBottomY, rodW)
-
-            // Bright arched specular head cap where the curved typebar enters the slot
-            fillPaint.color = palette.rodHighlight
-            canvas.drawCircle(rx, rodStartY + dp(1.0f), rodW * 0.42f, fillPaint)
+            // Real brushed stainless-steel cylindrical typebar emerging out of the dark CNC slot
+            val rodStartY = (sTop + dp(6.0f) + offset).coerceAtLeast(sTop + dp(2.2f))
+            drawSteelRod(canvas, sprites, rx, rodStartY, rodBottomY, rodW)
         }
     }
 
-    private fun drawSteelRod(canvas: Canvas, centerX: Float, topY: Float, bottomY: Float, width: Float) {
+    private fun drawSteelRod(
+        canvas: Canvas,
+        sprites: PbrAssetPack.ThemeSprites,
+        centerX: Float,
+        topY: Float,
+        bottomY: Float,
+        width: Float
+    ) {
         if (bottomY <= topY) return
         val half = width * 0.5f
 
-        // Directional cast drop-shadow onto the matte chassis
+        // Soft diffused directional cast drop-shadow onto the bead-blasted aluminum chassis
         fillPaint.shader = null
-        fillPaint.color = palette.rodCastShadow
-        reusableRect.set(centerX - half + dp(1.9f), topY + dp(2.2f), centerX + half + dp(2.4f), bottomY + dp(2.5f))
+        fillPaint.color = adjustAlpha(palette.rodCastShadow, if (palette.isDark) 135 else 66)
+        reusableRect.set(centerX - half + dp(2.2f), topY + dp(2.6f), centerX + half + dp(3.0f), bottomY + dp(3.0f))
         canvas.drawRoundRect(reusableRect, half, half, fillPaint)
 
-        // 3D cylindrical brushed-steel metallic shading
+        // Real Nano Banana cylindrical brushed stainless-steel (or champagne-brass) wire rod sprite
         reusableRect.set(centerX - half, topY, centerX + half, bottomY)
-        fillPaint.alpha = 255
-        fillPaint.shader = LinearGradient(
-            centerX - half, 0f, centerX + half, 0f,
-            intArrayOf(palette.rodDarkEdge, palette.rodHighlight, palette.rodMidSteel, palette.rodShadowEdge),
-            floatArrayOf(0f, 0.34f, 0.68f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(reusableRect, half, half, fillPaint)
-        fillPaint.shader = null
+        spritePaint.alpha = 255
+        canvas.drawBitmap(sprites.rod, null, reusableRect, spritePaint)
     }
 
-    private fun drawUnderSpacebarCarriage(canvas: Canvas) {
+    private fun drawUnderSpacebarCarriage(canvas: Canvas, sprites: PbrAssetPack.ThemeSprites) {
         if (spacebarVisualRect.isEmpty) return
-        val baseY = spacebarVisualRect.bottom - dp(3f)
+        val baseY = spacebarVisualRect.bottom - dp(8f)
         val spW = spacebarVisualRect.width()
         val spLeft = spacebarVisualRect.left + carriageSlidePx
 
-        // Two stamped-steel mechanical U-bracket clamps + 4 downward lever prongs (exact reference anatomy!)
-        val leftClusterX = spLeft + spW * 0.14f
-        val rightClusterX = spLeft + spW * 0.78f
-        val prongPositions = floatArrayOf(
-            spLeft + spW * 0.09f,
-            spLeft + spW * 0.34f,
-            spLeft + spW * 0.74f,
-            spLeft + spW * 0.90f
-        )
+        // Two real Nano Banana stamped stainless-steel U-bracket spring clamps (with contoured softbox shadows baked in!)
+        val clampW = (spW * 0.36f).coerceIn(dp(52f), dp(74f))
+        val clampH = clampW * (sprites.carriageClamp.height.toFloat() / sprites.carriageClamp.width.toFloat())
+        val leftCx = spLeft + spW * 0.21f
+        val rightCx = spLeft + spW * 0.79f
 
-        // Draw the 4 downward-protruding cylindrical steel prongs
-        for (px in prongPositions) {
-            drawSteelRod(canvas, px, baseY, baseY + dp(19.5f), dp(3.6f))
-        }
-
-        // Draw left & right stamped-steel mechanical bracket clamps with slotted spring grooves
-        drawCarriageClampHousing(canvas, leftClusterX, baseY + dp(1.5f), dp(28f), dp(11.5f))
-        drawCarriageClampHousing(canvas, rightClusterX, baseY + dp(1.5f), dp(24f), dp(11.5f))
-    }
-
-    private fun drawCarriageClampHousing(canvas: Canvas, cx: Float, topY: Float, w: Float, h: Float) {
-        val left = cx - w * 0.5f
-        val right = cx + w * 0.5f
-        val bottom = topY + h
-
-        // Cast shadow
-        fillPaint.shader = null
-        fillPaint.color = palette.rodCastShadow
-        reusableRect.set(left + dp(1.8f), topY + dp(2.5f), right + dp(2.2f), bottom + dp(3.0f))
-        canvas.drawRoundRect(reusableRect, dp(2.5f), dp(2.5f), fillPaint)
-
-        // Metallic stamped housing
-        reusableRect.set(left, topY, right, bottom)
-        fillPaint.alpha = 255
-        fillPaint.shader = LinearGradient(
-            left, topY, right, bottom,
-            intArrayOf(palette.bezelDark, palette.bezelLight, palette.bezelMid, palette.bezelDark),
-            floatArrayOf(0f, 0.32f, 0.65f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(reusableRect, dp(2.5f), dp(2.5f), fillPaint)
-        fillPaint.shader = null
-
-        // Tiny recessed spring coils / slotted grooves inside the clamp
-        strokePaint.color = palette.rodShadowEdge
-        strokePaint.strokeWidth = dp(1.1f)
-        for (i in 1..3) {
-            val gx = left + w * (i / 4f)
-            canvas.drawLine(gx, topY + dp(2.2f), gx, bottom - dp(2.2f), strokePaint)
+        for (cx in floatArrayOf(leftCx, rightCx)) {
+            reusableRect.set(cx - clampW * 0.5f, baseY, cx + clampW * 0.5f, baseY + clampH)
+            spritePaint.alpha = 255
+            canvas.drawBitmap(sprites.carriageClamp, null, reusableRect, spritePaint)
         }
     }
 
-    private fun drawKeycap(canvas: Canvas, key: LaidOutKey) {
+    private fun drawKeycap(canvas: Canvas, key: LaidOutKey, sprites: PbrAssetPack.ThemeSprites) {
         val p = key.pressProgress.coerceIn(0f, 1f)
         val lift = key.swipeLiftProgress
         val spec = key.spec
@@ -770,89 +728,27 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         val halfH = key.visualRect.height() * 0.5f * scale
         val rect = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
 
-        val cornerRadius = when (spec.shape) {
-            KeyShape.CIRCLE -> min(halfW, halfH)
-            KeyShape.STADIUM_PILL -> halfH
-            KeyShape.ROUNDED_SQUARE -> dp(13f)
+        // Render photorealistic Nano Banana PBR keycap + pre-baked multi-radius Gaussian softbox shadow
+        when (spec.shape) {
+            KeyShape.CIRCLE -> {
+                pbr.drawCircleKey(canvas, rect, sprites, spec.isAccentRed, p, palette.isDark)
+            }
+            KeyShape.STADIUM_PILL -> {
+                pbr.drawPillKey(canvas, rect, sprites, spec.isAccentRed, p, palette.isDark)
+            }
+            KeyShape.ROUNDED_SQUARE -> {
+                pbr.drawRoundedSquareKey(canvas, rect, sprites, p, palette.isDark)
+            }
         }
 
-        // 1. Multi-layer soft 3D drop shadow (broad & airy when resting, tight & dark when pressed!)
-        val shDx = dp(1.5f * (1f - p * 0.6f))
-        val shDy = dp(5.0f * (1f - p * 0.72f) + 1.1f)
-        val shadowBaseColor = if (p > 0.5f) palette.keyPressedShadow else palette.keyDropShadow
-        // Soft outer penumbra
-        shadowPaint.color = adjustAlpha(shadowBaseColor, (Color.alpha(shadowBaseColor) * 0.42f).toInt())
-        reusableRect.set(
-            rect.left + shDx - dp(2.0f * (1f - p * 0.5f)),
-            rect.top + shDy - dp(0.6f),
-            rect.right + shDx + dp(2.0f * (1f - p * 0.5f)),
-            rect.bottom + shDy + dp(2.4f * (1f - p * 0.5f))
-        )
-        canvas.drawRoundRect(reusableRect, cornerRadius + dp(1f), cornerRadius + dp(1f), shadowPaint)
-        // Core umbra shadow
-        shadowPaint.color = shadowBaseColor
-        reusableRect.set(rect.left + shDx * 0.6f, rect.top + shDy * 0.72f, rect.right + shDx * 0.6f, rect.bottom + shDy * 0.85f)
-        canvas.drawRoundRect(reusableRect, cornerRadius, cornerRadius, shadowPaint)
-
-        // 2. Outer Brushed Chrome / Brass Metallic Bezel Ring
-        fillPaint.alpha = 255
-        val bezelTopColor = lerpColor(palette.bezelLight, palette.bezelMid, p * 0.55f)
-        val bezelBotColor = lerpColor(palette.bezelDark, palette.rodShadowEdge, p * 0.4f)
-        fillPaint.shader = LinearGradient(
-            rect.left, rect.top, rect.right, rect.bottom,
-            intArrayOf(bezelTopColor, palette.bezelMid, bezelBotColor, palette.bezelLight),
-            floatArrayOf(0f, 0.38f, 0.78f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
-        fillPaint.shader = null
-
-        // Razor-sharp outer metallic hairline
-        strokePaint.color = palette.bezelOuterHairline
-        strokePaint.strokeWidth = dp(0.85f)
-        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, strokePaint)
-
-        // 3. Inner Concave Porcelain Keycap Face (or Signature Braun/Olivetti Red for Backspace!)
-        val bezelThickness = dp(3.1f) * scale
+        // Inner acrylic dish bounds for pad-printed typography / crisp vector legends
+        val bezelInset = dp(3.8f) * scale
         val innerRect = RectF(
-            rect.left + bezelThickness,
-            rect.top + bezelThickness,
-            rect.right - bezelThickness,
-            rect.bottom - bezelThickness
+            rect.left + bezelInset,
+            rect.top + bezelInset,
+            rect.right - bezelInset,
+            rect.bottom - bezelInset
         )
-        val innerRadius = (cornerRadius - bezelThickness).coerceAtLeast(dp(4f))
-
-        // Subtle dark inner metal rim channel separating chrome bezel from porcelain cap
-        strokePaint.color = palette.bezelInnerLip
-        strokePaint.strokeWidth = dp(1.05f)
-        canvas.drawRoundRect(innerRect, innerRadius, innerRadius, strokePaint)
-
-        fillPaint.alpha = 255
-        if (spec.isAccentRed) {
-            val topC = lerpColor(palette.accentFaceTop, palette.accentFacePressed, p)
-            val botC = lerpColor(palette.accentFaceBottom, palette.accentFacePressed, p)
-            fillPaint.shader = LinearGradient(
-                innerRect.left, innerRect.top, innerRect.left, innerRect.bottom,
-                topC, botC, Shader.TileMode.CLAMP
-            )
-        } else {
-            val tl = lerpColor(palette.keyFaceTopLeft, palette.keyFacePressedTop, p)
-            val mid = lerpColor(palette.keyFaceCenter, palette.keyFacePressedCenter, p)
-            val br = lerpColor(palette.keyFaceBottomRight, palette.keyFacePressedCenter, p)
-            val gradR = max(innerRect.width(), innerRect.height()) * 0.82f
-            fillPaint.shader = RadialGradient(
-                innerRect.centerX() + innerRect.width() * 0.14f,
-                innerRect.centerY() + innerRect.height() * 0.18f,
-                gradR.coerceAtLeast(1f),
-                intArrayOf(br, mid, tl),
-                floatArrayOf(0f, 0.58f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRoundRect(innerRect, innerRadius, innerRadius, fillPaint)
-        fillPaint.shader = null
-
-        // 4. Crisp Legend / Vector Symbol
         drawKeyLegendOrIcon(canvas, spec, innerRect, p)
     }
 
@@ -909,8 +805,14 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                     text.length == 2 -> dp(15.5f)
                     else -> (r.height() * 0.54f).coerceIn(dp(15f), dp(22f))
                 }
+                // Subtle acrylic pad-printed micro-bevel under legend for tactile realism
                 val fm = legendPaint.fontMetrics
                 val baseline = cy - (fm.ascent + fm.descent) * 0.5f
+                val isLightCap = !palette.isDark && palette !== TypewriterTheme.RemingtonNoir && !spec.isAccentRed
+                legendPaint.color = if (isLightCap) 0x88FFFFFF.toInt() else 0x66000000
+                canvas.drawText(text, cx, baseline + dp(0.75f), legendPaint)
+
+                legendPaint.color = iconColor
                 canvas.drawText(text, cx, baseline, legendPaint)
 
                 // Optional subtle top-right secondary swipe-up hint
