@@ -5,8 +5,9 @@ import android.content.SharedPreferences
 import io.github.immidi.typewriterime.engine.InputMode
 
 enum class ThemeMode(val label: String) {
-    OLIVETTI_DAY("奥利维蒂银白"),
-    LEICA_NIGHT("徕卡暗夜黑金"),
+    OLIVETTI_DAY("奥利维蒂白"),
+    REMINGTON_NOIR("雷明顿黑键"),
+    LEICA_NIGHT("徕卡暗夜金"),
     AUTO_SYSTEM("跟随系统")
 }
 

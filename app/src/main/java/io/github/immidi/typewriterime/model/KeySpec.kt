@@ -47,5 +47,11 @@ data class LaidOutKey(
     val hitRect: RectF,
     val linkedRods: IntArray,
     var pressProgress: Float = 0f,     // 0f = resting, 1f = fully depressed (like 'N' key in reference)
+    var pressVelocity: Float = 0f,     // underdamped spring velocity for tactile bounce
+    var swingPhase: Float = 0f,        // pendulum swing phase ("The keys swing as you type")
+    var swingAmp: Float = 0f,          // lateral mechanical wobble amplitude (decays smoothly)
+    var swingDir: Float = 1f,          // alternating left/right lever swing direction
+    var ghostHoldFrames: Int = 0,      // brief depressed hold when Haunted Ghost Typist strikes key
+    var waveDelayFrames: Int = 0,      // staggered delay for 123/ABC basket-shift mechanical wave
     var swipeLiftProgress: Float = 0f  // subtle upward tilt on swipe-up secondary input
 )

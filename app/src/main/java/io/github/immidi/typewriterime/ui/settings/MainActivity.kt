@@ -1,7 +1,9 @@
 package io.github.immidi.typewriterime.ui.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,12 +16,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import io.github.immidi.typewriterime.ghost.GhostTyperController
 import java.io.File
 import java.io.FileOutputStream
 import io.github.immidi.typewriterime.audio.KeySoundKind
@@ -53,6 +57,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var feedback: TypewriterFeedbackManager
     private lateinit var statusEnableText: TextView
     private lateinit var statusSelectText: TextView
+    private lateinit var statusMicText: TextView
+    private var playgroundGhost: GhostTyperController? = null
+
+    private val micPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (::statusMicText.isInitialized) refreshImeStatus()
+    }
 
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Float): Int = (v * density).toInt()
@@ -67,9 +77,10 @@ class MainActivity : AppCompatActivity() {
         if (showcase == "all") {
             val scenarios = listOf(
                 "olivetti_day" to "01_olivetti_day_en.png",
-                "chinese_pinyin" to "02_chinese_pinyin.png",
-                "leica_night" to "03_leica_night.png",
-                "retro_t9" to "04_retro_t9_and_app.png"
+                "remington_ghost" to "02_remington_noir_ghost.png",
+                "chinese_pinyin" to "03_chinese_pinyin.png",
+                "leica_night" to "04_leica_night.png",
+                "retro_t9" to "05_retro_t9.png"
             )
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
             fun runNext(idx: Int) {
@@ -104,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        playgroundGhost?.release()
         feedback.release()
         super.onDestroy()
     }
@@ -147,15 +159,19 @@ class MainActivity : AppCompatActivity() {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.showInputMethodPicker()
         }
+        statusMicText = makeActionRow("③（可选）授权麦克风开启 👻 幽灵语音代打", palette) {
+            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
         setupCard.addView(statusEnableText)
         setupCard.addView(statusSelectText)
+        setupCard.addView(statusMicText)
         root.addView(setupCard, cardLp())
 
         // Card 2: Vintage Paper Typing Playground
         val playCard = makeCard(palette)
         playCard.addView(makeCardTitle("复古便签试打区（点此直接弹出键盘测试）", palette))
         val playground = EditText(this).apply {
-            hint = "试试输入中文全拼 (nihaoshijie)、英文 (swi)、空格滑动移光标、回车听「叮」声…"
+            hint = "试试输入中文全拼 (nihaoshijie)、英文 (swi)、点右上角 👻 体验幽灵代打…"
             setHintTextColor(palette.candidateMuted)
             setTextColor(palette.stickyNoteText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
@@ -170,6 +186,28 @@ class MainActivity : AppCompatActivity() {
             }
         }
         playCard.addView(playground, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val ghostDemoBtn = makeActionRow("👻 点击演示：幽灵自动敲字 + 黄铜回车铃声「叮」", palette) {
+            playgroundGhost?.release()
+            playground.setText("")
+            playgroundGhost = GhostTyperController(this, object : GhostTyperController.Callback {
+                override fun onGhostStateChanged(active: Boolean, languageLabel: String) {}
+                override fun onGhostAmplitude(level: Float) {}
+                override fun onGhostTypeChar(ch: Char) {
+                    val sound = when (ch) {
+                        ' ' -> KeySoundKind.SPACE
+                        '\n' -> KeySoundKind.ENTER_BELL
+                        else -> KeySoundKind.LETTER
+                    }
+                    feedback.trigger(sound)
+                    playground.append(ch.toString())
+                }
+            }).also {
+                it.startDemoText("I think there is a ghost living inside my keyboard.\n键盘里的机械小幽灵正在替你打字！")
+            }
+        }
+        playCard.addView(ghostDemoBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10f)
+        })
         root.addView(playCard, cardLp())
 
         // Card 3: Industrial Theme & Scheme Settings
@@ -270,7 +308,11 @@ class MainActivity : AppCompatActivity() {
         lexicon.loadFromAssets(assets)
         val controller = InputController(lexicon, UserHistoryStore())
 
-        val themeMode = if (scenario == "leica_night") ThemeMode.LEICA_NIGHT else ThemeMode.OLIVETTI_DAY
+        val themeMode = when (scenario) {
+            "leica_night" -> ThemeMode.LEICA_NIGHT
+            "remington_ghost" -> ThemeMode.REMINGTON_NOIR
+            else -> ThemeMode.OLIVETTI_DAY
+        }
         val palette = TypewriterTheme.resolve(this, themeMode)
         val isDark = palette.isDark
         window.statusBarColor = if (isDark) 0xFF101216.toInt() else Color.WHITE
@@ -291,6 +333,7 @@ class MainActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
             setTextColor(if (isDark) 0xFFF2EBDC.toInt() else 0xFF202328.toInt())
             text = when (scenario) {
+                "remington_ghost" -> "Haunted Typewriter · 幽灵代打"
                 "chinese_pinyin" -> "午后打字机手记"
                 "leica_night" -> "Leica Night · 暗夜黑金"
                 "retro_t9" -> "复古九宫格 · T9 机械手感"
@@ -304,10 +347,11 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(12f), 0, dp(12f))
             setTextColor(if (isDark) 0xFFCEC7B8.toInt() else 0xFF343840.toInt())
             text = when (scenario) {
+                "remington_ghost" -> "I think there is a ghost living inside my keyboard.\nWhenever I speak, the keys start moving on their own.\n\nI do the talking, and he does the typing.|"
                 "chinese_pinyin" -> "把精密机械打字机的金属连杆与清脆回车「叮」声，装进零网络权限的现代开源安卓输入法。\n\n正在输入：ni'hao'shi'jie|"
                 "leica_night" -> "深夜写字不刺眼——哑光黑键帽、拉丝香槟金包边与琥珀红退格，静音开启 X 轴线性马达依旧清脆跟手。\n\nThe brass carriage bell rings softly|"
                 "retro_t9" -> "单手盲打九宫格自动切换为博朗收银机风圆角宽键帽，支持左侧音节快筛与智能词组联想。\n\n64426 → 你好|"
-                else -> "Tactile porcelain keycaps, brushed-steel typebars, and modern predictive typing.\n\nGo for a quick swi|"
+                else -> "A typewriter in your pocket!\nThe keys swing as you type.\n\nGo for a quick swi|"
             }
         }
         paperArea.addView(noteTitle)
@@ -379,12 +423,16 @@ class MainActivity : AppCompatActivity() {
             nextLetterBoosts = controller.getNextLetterBoosts()
         )
 
-        // Depress the 'N' key in Olivetti Day & Leica Night scenarios (mirroring the depressed 'N' in the reference photo!)
+        // Depress a keycap to showcase live mechanical key depression + steel rod snap
         val pinnedKey = when (scenario) {
             "olivetti_day", "leica_night" -> "k_N"
+            "remington_ghost" -> "k_G"
             "chinese_pinyin" -> "k_J"
             "retro_t9" -> "t9_6"
             else -> "k_N"
+        }
+        if (scenario == "remington_ghost") {
+            imeContainer.candidateStrip.setGhostMode(active = true, languageLabel = "English", staticShowcase = true)
         }
         imeContainer.keyboardView.post {
             imeContainer.keyboardView.setPinnedPressedKey(pinnedKey)
@@ -394,6 +442,9 @@ class MainActivity : AppCompatActivity() {
         imeContainer.keyboardView.listener = object : TypewriterKeyboardView.Listener {
             override fun onKeyPressFeedback(spec: KeySpec) {
                 feedback.trigger(if (spec.action == KeyAction.ENTER) KeySoundKind.ENTER_BELL else KeySoundKind.LETTER)
+            }
+            override fun onKeyReleaseFeedback(spec: KeySpec) {
+                feedback.trigger(KeySoundKind.KEY_RELEASE)
             }
             override fun onKeyCommit(spec: KeySpec, isSwipeUp: Boolean) {}
             override fun onBackspaceRepeat() {}
@@ -443,6 +494,8 @@ class MainActivity : AppCompatActivity() {
 
         statusEnableText.text = if (isEnabled) "✓ ① 已在系统设置中启用「打字机输入法」" else "① 点击在系统设置中勾选「打字机输入法」"
         statusSelectText.text = if (isSelected) "✓ ② 当前默认输入法已是「打字机输入法」" else "② 点击切换默认输入法为「打字机输入法」"
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        statusMicText.text = if (hasMic) "✓ ③ 已授权麦克风（可随时点击 👻 语音幽灵代打）" else "③（可选）点击授权麦克风开启 👻 幽灵语音代打"
     }
 
     private fun makeCard(palette: TypewriterPalette): LinearLayout {

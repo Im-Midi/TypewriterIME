@@ -183,42 +183,81 @@ def synth_shift() -> list[float]:
     return samples
 
 
-def synth_carriage_bell_return() -> list[float]:
-    """Authentic Olivetti brass carriage return bell 'DING!' + short carriage zip."""
-    rng = random.Random(202604)
-    dur = 0.46
+def synth_key_release() -> list[float]:
+    """Crisp subtle spring escapement release click ('chick') on finger lift."""
+    rng = random.Random(202605)
+    dur = 0.030
     n = int(SAMPLE_RATE * dur)
     raw = [rng.uniform(-1.0, 1.0) for _ in range(n)]
-    zip_n = biquad_bandpass(raw, 1850.0, 1.9)
-    hammer_n = biquad_bandpass(raw, 4800.0, 3.0)
+    spring_n = biquad_bandpass(raw, 3900.0, 3.6)
+    body_n = biquad_bandpass(raw, 1150.0, 2.0)
 
-    # Brass bell partials (fundamental C7-ish 2093Hz + natural metallic overtones)
+    samples = [0.0] * n
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        e_hi = math.exp(-t / 0.0020)
+        e_mid = math.exp(-t / 0.0055)
+        sig = (
+            1.35 * spring_n[i] * e_hi
+            + 0.55 * body_n[i] * e_mid
+            + 0.28 * math.sin(2.0 * math.pi * 3450.0 * t) * e_hi
+        )
+        if i > n - 80:
+            sig *= (n - i) / 80.0
+        samples[i] = sig
+    return samples
+
+
+def synth_carriage_bell_return() -> list[float]:
+    """Authentic mechanical toothed carriage zip ('zrrrrt-clack!') + Olivetti brass bell 'DING!'."""
+    rng = random.Random(202604)
+    dur = 0.50
+    n = int(SAMPLE_RATE * dur)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(n)]
+    zip_n = biquad_bandpass(raw, 2100.0, 2.2)
+    tooth_n = biquad_bandpass(raw, 4200.0, 3.2)
+    stop_n = biquad_bandpass(raw, 780.0, 1.8)
+
+    # Brass bell partials (C7-ish 2093Hz + natural metallic overtones)
     partials = [
-        (2093.0, 1.00, 0.145),
-        (4195.0, 0.48, 0.095),
-        (5860.0, 0.26, 0.060),
-        (8340.0, 0.14, 0.032),
-        (2104.0, 0.22, 0.130),  # Slight beating for real brass warmth
+        (2093.0, 0.92, 0.155),
+        (4195.0, 0.44, 0.095),
+        (5860.0, 0.24, 0.060),
+        (8340.0, 0.12, 0.032),
+        (2104.0, 0.20, 0.135),
     ]
 
     samples = [0.0] * n
     for i in range(n):
         t = i / SAMPLE_RATE
-        # Initial metallic clapper strike + bell ring starting immediately at t=0
-        bell = 0.0
-        for freq, amp, decay in partials:
-            bell += amp * math.sin(2.0 * math.pi * freq * t) * math.exp(-t / decay)
-        clapper = 0.65 * hammer_n[i] * math.exp(-t / 0.0024)
-
-        # Carriage return roller zip (0.04s .. 0.16s) with subtle gear tooth modulation
+        # 1. Rapid toothed roller escapement zip (0.00s..0.135s) like Video 1 00:08 & 00:18
         zip_sig = 0.0
-        if 0.035 <= t <= 0.175:
-            tz = (t - 0.035) / 0.140
-            zip_env = math.sin(math.pi * tz) ** 1.4
-            ratchet_mod = 0.55 + 0.45 * math.sin(2.0 * math.pi * 135.0 * t)
-            zip_sig = 0.22 * zip_n[i] * zip_env * ratchet_mod
+        if t <= 0.140:
+            tz = t / 0.140
+            zip_env = math.sin(math.pi * tz) ** 0.75
+            # Distinct gear teeth pulsing (~125Hz accelerating slightly)
+            tooth_phase = 2.0 * math.pi * (115.0 * t + 180.0 * t * t)
+            tooth_pulse = max(0.0, math.sin(tooth_phase)) ** 2.0
+            zip_sig = (0.72 * zip_n[i] + 0.52 * tooth_n[i]) * zip_env * (0.30 + 0.70 * tooth_pulse)
 
-        sig = bell + clapper + zip_sig
+        # 2. Mechanical margin latch stop clunk at t=0.135s
+        ts = t - 0.132
+        stop_sig = 0.0
+        if ts >= 0.0:
+            stop_sig = (
+                0.85 * stop_n[i] * math.exp(-ts / 0.008)
+                + 0.45 * math.sin(2.0 * math.pi * 190.0 * ts) * math.exp(-ts / 0.012)
+            )
+
+        # 3. Warm Olivetti brass carriage bell starting sharply at t=0.055s
+        tb = t - 0.055
+        bell = 0.0
+        if tb >= 0.0:
+            for freq, amp, decay in partials:
+                bell += amp * math.sin(2.0 * math.pi * freq * tb) * math.exp(-tb / decay)
+            bell += 0.48 * tooth_n[i] * math.exp(-tb / 0.0022)
+
+        sig = zip_sig + stop_sig + bell * 0.88
         if i > n - 400:
             sig *= (n - i) / 400.0
         samples[i] = sig
@@ -232,8 +271,9 @@ def main() -> None:
     write_wav("key_space.wav", synth_spacebar())
     write_wav("key_backspace.wav", synth_backspace())
     write_wav("key_shift.wav", synth_shift())
+    write_wav("key_release.wav", synth_key_release())
     write_wav("carriage_bell_return.wav", synth_carriage_bell_return())
-    print("All 9 mechanical typewriter WAV samples generated successfully.")
+    print("All 10 mechanical typewriter WAV samples generated successfully.")
 
 
 if __name__ == "__main__":

@@ -2,13 +2,12 @@
 
 # TypewriterIME · 打字机输入法
 
-**A tactile 2.5D mechanical typewriter keyboard for Android — vintage industrial aesthetics fused with modern Chinese & English typing habits.**
-
-**一款将复古机械打字机拟物美学与现代中英输入习惯融合的开源安卓输入法。**
+**A tactile 2.5D mechanical typewriter keyboard for Android — vintage industrial aesthetics, swing-lever physics, modern Chinese & English typing habits, and 👻 Haunted Ghost Dictation.**
 
 [中文文档](README.md) · [English](README_EN.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Version: v1.1.0](https://img.shields.io/badge/Version-v1.1.0-252931.svg)
 ![Platform: Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg)
 ![Privacy: 100% Offline](https://img.shields.io/badge/Network_Permission-ZERO-D82C2C.svg)
 
@@ -19,56 +18,54 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/01_olivetti_day_en.png" width="23%" alt="Olivetti Silver-White Day Theme" />
-  <img src="docs/screenshots/02_chinese_pinyin.png" width="23%" alt="Chinese Full Pinyin Input" />
-  <img src="docs/screenshots/03_leica_night.png" width="23%" alt="Leica Matte Black-Gold Night Theme" />
-  <img src="docs/screenshots/04_retro_t9_and_app.png" width="23%" alt="Retro 9-Key T9 & Companion App" />
+  <img src="docs/screenshots/01_olivetti_day_en.png" width="19%" alt="Olivetti Silver-White Day Theme" />
+  <img src="docs/screenshots/02_remington_noir_ghost.png" width="19%" alt="Remington Noir & Haunted Ghost Mode" />
+  <img src="docs/screenshots/03_chinese_pinyin.png" width="19%" alt="Chinese Full Pinyin Input" />
+  <img src="docs/screenshots/04_leica_night.png" width="19%" alt="Leica Matte Black-Gold Night Theme" />
+  <img src="docs/screenshots/05_retro_t9.png" width="19%" alt="Retro 9-Key T9 Layout" />
 </p>
 
 ---
 
 ## Highlights
 
-- **Pixel-Crafted 2.5D Mechanical Chassis**:
-  - 16 machined top slots with cylindrical brushed-steel typebars extending behind the key matrix.
-  - Every key press physically depresses the porcelain keycap (`+4.2dp` drop, tightening shadow) and snaps its linked steel typebar rod upward with damped spring physics — **no tacky flat popup bubbles**.
-  - Signature Braun/Olivetti vermilion-red backspace pill key (`⌫`) framed in chrome/brass.
-- **Visual Circle, Invisible Rectangular Hitbox**:
-  - Circular porcelain-and-chrome keycaps give authentic mechanical breathing room, while touch hit-testing uses contiguous zero-gap rectangular cells with dynamic bigram/prefix hitbox expansion so blind typing feels as effortless as Gboard.
+- **Pixel-Crafted 2.5D Mechanical Chassis & "The Keys Swing As You Type" Physics**:
+  - 17 machined top comb slots with brushed cylindrical steel typebars extending behind the key matrix.
+  - Every key strike drives underdamped spring depression (`+4.8dp`), tightening drop shadows, steel rod snap-up, and subtle lateral pendulum lever wobble — **zero tacky flat popup bubbles**.
+  - Switching `123` ↔ `ABC` ↔ T9 ripples a staggered column-by-column mechanical basket-shift wave across all keys.
+  - **Three Classic Industrial Colorways**:
+    - **Olivetti Day**: Silver-white matte chassis + porcelain white circular caps + Braun crimson `⌫`.
+    - **Remington Noir**: Cool silver matte chassis + charcoal-black circular caps + gunmetal bezels + burgundy wine-red `⌫`.
+    - **Leica Night**: Anodized dark charcoal chassis + obsidian caps + champagne-brass rims + amber-red `⌫` (with Auto System Dark Mode).
+- **👻 Haunted Ghost Typewriter Mode**:
+  - Tap the **Ghost button (`👻`)** on the right of the candidate bar to reveal the live animated **cursive ink-loop scribble waveform**.
+  - Speak via Android's on-device `SpeechRecognizer` (or trigger Haunted Clipboard/Demo auto-typing) and watch the mechanical keycaps **physically depress and clack on their own** as the ghost types for you!
 - **Modern Mass-Market Input Habits**:
-  - **Chinese Full Pinyin (26-key)** with 9,500 characters + 52,000 modern phrases, Jianpin (`nhsj` → `你好世界`, `dzj` → `打字机`), Viterbi multi-word sentence stitching (`jintiantianqizhenhao` → `今天天气真好`), partial candidate selection, and mixed CN/EN input.
-  - **Double Pinyin (双拼)**: Built-in **Xiaohe (小鹤)**, **Ziranma (自然码)**, and **Microsoft (微软)** schemes.
-  - **Retro 9-Key T9 (复古九宫格)**: Cash-register rounded-square keycaps with left syllable filter chips.
-  - **Spacebar Mechanical Carriage Trackpad**: Drag horizontally on the spacebar to glide the text cursor while the stamped-steel carriage brackets beneath the spacebar slide physically with crisp ratchet ticks.
-  - **Swipe-Up Secondary Symbols**: Flick up on letter keys to input numbers (`1–0`) and punctuation cleanly.
-  - **Perforated Sticky-Note Clipboard & Emoji/Kaomoji Panel**: Accessible via the `⊞` drawer button.
-- **Multi-Modal Acoustic & Haptic Engine**:
-  - 9 procedurally modeled zero-latency WAV samples (`5` randomized typebar strikes, hollow spacebar thud, ratchet backspace, basket shift, and an authentic harmonic brass **Carriage Return Bell `"Ding!"`** on Enter).
-  - X-axis linear motor `VibrationEffect` haptics with 3 one-tap profiles: **Immersive**, **Office Haptic (Silent)**, and **Silent Night**.
-- **Dual Industrial Colorways**:
-  - **Olivetti Silver-White (Day)** & **Leica Matte Black-Gold (Night)** with automatic system dark-mode switching.
-- **Strictly 100% Offline Privacy**:
-  - Declares **ZERO `INTERNET` permission** in `AndroidManifest.xml` (only `VIBRATE`). All lexicons and adaptive user history stay strictly on-device.
+  - **Visual Circle, Invisible Rectangular Hitbox** with dynamic bigram next-letter hitbox compensation.
+  - **Offline Chinese Engine (MIT Lexicon)**: 9,500 chars + 52,000 phrases + 9,899 English words; 26-key Full Pinyin sentence stitching, Jianpin, partial selection, **Xiaohe / Ziranma / Microsoft Shuangpin**, and **Retro 9-Key T9**.
+  - **Spacebar Mechanical Carriage Trackpad**: Drag across the spacebar to glide the text cursor while the stamped-steel brackets below slide physically with ratchet ticks.
+  - **Perforated Sticky-Note Clipboard & Emoji/Kaomoji Panel** inside the `⊞` drawer.
+- **10-Track Procedural Acoustic WAV & Haptic Engine**:
+  - 5 randomized mechanical strike samples, crisp spring **key-release click**, spacebar thud, ratchet backspace, basket shift, and a toothed carriage zip + brass **Carriage Return Bell `"Ding!"`**.
+- **Zero-Network Privacy Guarantee**:
+  - Declares **ZERO `INTERNET` permission** in `AndroidManifest.xml` (only `VIBRATE` and optional `RECORD_AUDIO` for Haunted Ghost dictation).
 
 ---
 
 ## Build From Source
 
 ```bash
-# 1. Run offline input engine unit tests
 ./gradlew testDebugUnitTest
-
-# 2. Build Release APK
 ./gradlew assembleRelease
 ```
 
-Optional asset regeneration scripts (Python 3.10+, stdlib only):
+Optional asset regeneration (Python 3.10+, stdlib only):
 
 ```bash
-python tools/generate_sounds.py   # Regenerate all 9 procedural mechanical WAV sounds
-python tools/build_lexicon.py     # Rebuild MIT-licensed Chinese & English offline lexicons
+python tools/generate_sounds.py
+python tools/build_lexicon.py
 ```
 
 ## License & Attributions
 
-Released under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for MIT lexicon dataset credits.
+Released under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for MIT lexicon attributions.

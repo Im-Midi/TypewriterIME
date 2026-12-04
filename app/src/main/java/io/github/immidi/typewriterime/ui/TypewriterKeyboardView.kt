@@ -50,6 +50,7 @@ class TypewriterKeyboardView @JvmOverloads constructor(
 
     interface Listener {
         fun onKeyPressFeedback(spec: KeySpec)
+        fun onKeyReleaseFeedback(spec: KeySpec)
         fun onKeyCommit(spec: KeySpec, isSwipeUp: Boolean)
         fun onBackspaceRepeat()
         fun onBackspaceSwipeClear()
@@ -144,17 +145,46 @@ class TypewriterKeyboardView @JvmOverloads constructor(
     private val animFrameRunnable = object : Runnable {
         override fun run() {
             var needsMore = false
-            // Animate key press & swipe lift
+            // Animate key underdamped spring press, pendulum lateral swing ("the keys swing as you type"), & page wave
             for (k in laidOutKeys) {
+                if (k.waveDelayFrames > 0) {
+                    k.waveDelayFrames--
+                    if (k.waveDelayFrames == 0) {
+                        k.pressVelocity = 0.24f
+                        k.swingAmp = 0.65f
+                        k.swingPhase = 0f
+                    }
+                    needsMore = true
+                }
+                if (k.ghostHoldFrames > 0) {
+                    k.ghostHoldFrames--
+                    needsMore = true
+                }
                 val isDown = activePointers.values.any { it.key.spec.id == k.spec.id } ||
-                    (pinnedPressedKeyId != null && pinnedPressedKeyId == k.spec.id)
+                    (pinnedPressedKeyId != null && pinnedPressedKeyId == k.spec.id) ||
+                    k.ghostHoldFrames > 0
                 val targetPress = if (isDown) 1f else 0f
-                val diff = targetPress - k.pressProgress
-                if (abs(diff) > 0.01f) {
-                    k.pressProgress += diff * (if (targetPress > k.pressProgress) 0.55f else 0.32f)
+
+                // 2nd-order underdamped mechanical spring for authentic typewriter lever bounce
+                val stiffness = if (targetPress > k.pressProgress) 0.44f else 0.28f
+                val damping = 0.64f
+                val accel = (targetPress - k.pressProgress) * stiffness
+                k.pressVelocity = (k.pressVelocity + accel) * damping
+                k.pressProgress = (k.pressProgress + k.pressVelocity).coerceIn(-0.14f, 1.12f)
+                if (abs(targetPress - k.pressProgress) > 0.008f || abs(k.pressVelocity) > 0.008f) {
                     needsMore = true
                 } else {
                     k.pressProgress = targetPress
+                    k.pressVelocity = 0f
+                }
+
+                // Lateral mechanical lever pendulum swing
+                if (k.swingAmp > 0.015f) {
+                    k.swingPhase += 0.62f
+                    k.swingAmp *= 0.85f
+                    needsMore = true
+                } else {
+                    k.swingAmp = 0f
                 }
 
                 if (abs(k.swipeLiftProgress) > 0.01f) {
@@ -163,6 +193,18 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 } else {
                     k.swipeLiftProgress = 0f
                 }
+            }
+
+            // Release ghost-triggered steel rods smoothly when no active hold remains
+            var anyGhostHeld = false
+            for (k in laidOutKeys) {
+                if (k.ghostHoldFrames > 0) {
+                    anyGhostHeld = true
+                    break
+                }
+            }
+            if (!anyGhostHeld && activePointers.isEmpty() && pinnedPressedKeyId == null) {
+                for (i in 0 until rodCount) rodTargets[i] = 0f
             }
 
             // Animate 17 steel typebar rods + slot impact glints
@@ -217,8 +259,8 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         heightScale: Float,
         oneHandedMode: OneHandedMode
     ) {
-        val layoutChanged = this.inputMode != mode ||
-            this.keyboardPage != page ||
+        val pageOrModeChanged = this.inputMode != mode || this.keyboardPage != page
+        val layoutChanged = pageOrModeChanged ||
             this.showNumberRow != showNumberRow ||
             this.heightScale != heightScale ||
             this.oneHandedMode != oneHandedMode
@@ -232,9 +274,60 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         this.oneHandedMode = oneHandedMode
         if (layoutChanged) {
             requestLayout()
-            if (width > 0 && height > 0) computeLayout(width, height)
+            if (width > 0 && height > 0) {
+                computeLayout(width, height)
+                if (pageOrModeChanged) triggerPageWave()
+            }
         }
         invalidate()
+    }
+
+    /**
+     * Staggered column-by-column mechanical basket-shift wave on 123/ABC/mode switches (Video 1 00:07 & 00:16).
+     */
+    fun triggerPageWave() {
+        val w = width.toFloat().coerceAtLeast(1f)
+        for (k in laidOutKeys) {
+            val colNorm = (k.visualRect.centerX() / w).coerceIn(0f, 1f)
+            k.waveDelayFrames = (colNorm * 7f).toInt() + 1
+            k.swingDir = if (colNorm < 0.5f) -1f else 1f
+        }
+        kickAnimation()
+    }
+
+    /**
+     * Autonomously strikes a physical keycap + snaps its steel rod for Haunted Ghost Typewriter mode (Video 2).
+     */
+    fun pulseGhostKey(char: Char) {
+        val targetId = when (char) {
+            ' ' -> "k_space"
+            '\n', '\r' -> "k_enter"
+            '\b' -> "k_backspace"
+            else -> {
+                val upper = char.uppercaseChar()
+                if (upper in 'A'..'Z') "k_$upper" else null
+            }
+        }
+        val key = if (targetId != null) {
+            laidOutKeys.firstOrNull { it.spec.id == targetId || (targetId == "k_space" && it.spec.action == KeyAction.SPACE) || (targetId == "k_enter" && it.spec.action == KeyAction.ENTER) }
+        } else {
+            // For CJK/punctuation characters in Ghost Mode, pick a deterministic mechanical letter keycap so keys visibly dance!
+            val letters = laidOutKeys.filter { it.spec.action == KeyAction.CHAR || it.spec.action == KeyAction.T9_DIGIT }
+            if (letters.isNotEmpty()) letters[abs(char.code) % letters.size] else null
+        } ?: return
+
+        key.ghostHoldFrames = 5
+        key.pressVelocity = 0.42f
+        key.swingAmp = 1.0f
+        key.swingPhase = 0f
+        key.swingDir = if (key.visualRect.centerX() < width * 0.5f) -1f else 1f
+        for (r in key.linkedRods) {
+            if (r in 0 until rodCount) {
+                rodTargets[r] = -dp(5.4f)
+                rodGlint[r] = 1.0f
+            }
+        }
+        kickAnimation()
     }
 
     fun setNextLetterBoosts(boosts: Map<Char, Float>) {
@@ -665,11 +758,13 @@ class TypewriterKeyboardView @JvmOverloads constructor(
         val lift = key.swipeLiftProgress
         val spec = key.spec
 
-        // Physical key travel: +4.6dp drop & subtle scale-in when depressed (matches 'N' key in reference!)
-        val dropY = p * dp(4.6f) - lift * dp(3.0f)
-        val scale = 1f - p * 0.042f
+        // Physical key travel: +4.8dp drop, slight scale-in, and subtle lateral pendulum swing ("the keys swing as you type")
+        val rawP = key.pressProgress
+        val dropY = rawP * dp(4.8f) - lift * dp(3.0f)
+        val swingDx = kotlin.math.sin(key.swingPhase.toDouble()).toFloat() * key.swingAmp * dp(1.85f) * key.swingDir
+        val scale = 1f - p * 0.048f
 
-        val cx = key.visualRect.centerX()
+        val cx = key.visualRect.centerX() + swingDx
         val cy = key.visualRect.centerY() + dropY
         val halfW = key.visualRect.width() * 0.5f * scale
         val halfH = key.visualRect.height() * 0.5f * scale
@@ -1017,7 +1112,10 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 val state = PointerState(hitKey, x, y, x)
                 activePointers[pointerId] = state
 
-                // Trigger physical rod upward snap + slot hammer glint + immediate sound/haptics!
+                // Trigger physical rod upward snap + slot hammer glint + lever swing + immediate sound/haptics!
+                hitKey.swingAmp = 0.95f
+                hitKey.swingPhase = 0f
+                hitKey.swingDir = if (x >= hitKey.visualRect.centerX()) 1f else -1f
                 for (r in hitKey.linkedRods) {
                     if (r in 0 until rodCount) {
                         rodTargets[r] = -dp(5.2f)
@@ -1100,6 +1198,7 @@ class TypewriterKeyboardView @JvmOverloads constructor(
                 kickAnimation()
 
                 if (actionMasked != MotionEvent.ACTION_CANCEL && !st.isSpaceTrackpad && !st.didSwipeAction && !st.didRepeatBackspace) {
+                    listener?.onKeyReleaseFeedback(st.key.spec)
                     listener?.onKeyCommit(st.key.spec, isSwipeUp = false)
                 }
                 return true

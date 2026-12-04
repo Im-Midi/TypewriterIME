@@ -116,6 +116,60 @@ object TypewriterTheme {
         stickyNoteText = 0xFF2A261E.toInt()
     )
 
+    /**
+     * Exact colorway from HX-y92AXEAAMjJb.jpg & Video 1:
+     * Cool silver-white matte chassis + charcoal-black circular keycaps + brushed gunmetal rims + wine-red backspace!
+     */
+    val RemingtonNoir = TypewriterPalette(
+        isDark = false,
+        chassisTop = 0xFFE5E7EC.toInt(),
+        chassisMid = 0xFFE0E3E8.toInt(),
+        chassisBottom = 0xFFDCDFE5.toInt(),
+        chassisTopHighlight = 0xFFF7F8FA.toInt(),
+        candidateText = 0xFF2B2F36.toInt(),
+        candidateMuted = 0xFF6B717C.toInt(),
+        candidatePillBg = 0xFFD1D5DE.toInt(),
+        candidatePillText = 0xFF1A1D23.toInt(),
+        dividerColor = 0xFFC5C9D2.toInt(),
+        iconStroke = 0xFF1F2329.toInt(),
+        slotOuterBevel = 0xFFEEEFF3.toInt(),
+        slotCavityTop = 0xFF0C0E12.toInt(),
+        slotCavityBottom = 0xFF292D35.toInt(),
+        slotGlintColor = 0xFFFFFFFF.toInt(),
+        rodDarkEdge = 0xFF2E3239.toInt(),
+        rodHighlight = 0xFFE4E8EE.toInt(),
+        rodMidSteel = 0xFF717884.toInt(),
+        rodShadowEdge = 0xFF22252B.toInt(),
+        rodCastShadow = 0x52141922.toInt(),
+        bezelOuterHairline = 0xFF1A1D22.toInt(),
+        bezelLight = 0xFFCFD4DC.toInt(),
+        bezelMid = 0xFF7D848F.toInt(),
+        bezelDark = 0xFF343840.toInt(),
+        bezelInnerLip = 0xFF181B20.toInt(),
+        keyFaceTopLeft = 0xFF22252A.toInt(),
+        keyFaceCenter = 0xFF2A2D33.toInt(),
+        keyFaceBottomRight = 0xFF343840.toInt(),
+        keyFacePressedTop = 0xFF15171B.toInt(),
+        keyFacePressedCenter = 0xFF1C1F24.toInt(),
+        keyLegend = 0xFFF0EDE6.toInt(),
+        keyLegendPressed = 0xFFD0CBC0.toInt(),
+        keyHintText = 0xFF9196A0.toInt(),
+        accentFaceTop = 0xFF871B2B.toInt(),
+        accentFaceBottom = 0xFF67111E.toInt(),
+        accentFacePressed = 0xFF4F0B15.toInt(),
+        accentIcon = 0xFFF5E9EB.toInt(),
+        keyDropShadow = 0x6911151E.toInt(),
+        keyPressedShadow = 0x800B0E14.toInt(),
+        capsLedActive = 0xFFE8424D.toInt(),
+        drawerCardBg = 0xFFECEFF4.toInt(),
+        drawerChipBg = 0xFFDADEE7.toInt(),
+        drawerChipActiveBg = 0xFF25282E.toInt(),
+        drawerChipActiveText = 0xFFF5F6F8.toInt(),
+        stickyNoteBg = 0xFFF9F4E3.toInt(),
+        stickyNoteBorder = 0xFFD8CEB2.toInt(),
+        stickyNoteText = 0xFF2A261E.toInt()
+    )
+
     val LeicaNight = TypewriterPalette(
         isDark = true,
         chassisTop = 0xFF1D2026.toInt(),
@@ -169,6 +223,7 @@ object TypewriterTheme {
     fun resolve(context: Context, mode: ThemeMode): TypewriterPalette {
         return when (mode) {
             ThemeMode.OLIVETTI_DAY -> OlivettiDay
+            ThemeMode.REMINGTON_NOIR -> RemingtonNoir
             ThemeMode.LEICA_NIGHT -> LeicaNight
             ThemeMode.AUTO_SYSTEM -> {
                 val nightFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK

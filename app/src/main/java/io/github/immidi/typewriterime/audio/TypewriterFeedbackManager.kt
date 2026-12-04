@@ -13,7 +13,7 @@ import io.github.immidi.typewriterime.prefs.ImePreferences
 import kotlin.random.Random
 
 enum class KeySoundKind {
-    LETTER, SPACE, BACKSPACE, SHIFT, ENTER_BELL, CURSOR_TICK
+    LETTER, SPACE, BACKSPACE, SHIFT, ENTER_BELL, CURSOR_TICK, KEY_RELEASE
 }
 
 /**
@@ -31,6 +31,7 @@ class TypewriterFeedbackManager(
     private var spaceId = 0
     private var backspaceId = 0
     private var shiftId = 0
+    private var releaseId = 0
     private var bellId = 0
     private var lastStrikeIdx = -1
     private var released = false
@@ -61,6 +62,7 @@ class TypewriterFeedbackManager(
         spaceId = soundPool.load(appContext, R.raw.key_space, 1)
         backspaceId = soundPool.load(appContext, R.raw.key_backspace, 1)
         shiftId = soundPool.load(appContext, R.raw.key_shift, 1)
+        releaseId = soundPool.load(appContext, R.raw.key_release, 1)
         bellId = soundPool.load(appContext, R.raw.carriage_bell_return, 1)
     }
 
@@ -72,7 +74,9 @@ class TypewriterFeedbackManager(
         if (profile == FeedbackProfile.IMMERSIVE) {
             playSound(kind)
         }
-        playHaptic(kind)
+        if (kind != KeySoundKind.KEY_RELEASE) {
+            playHaptic(kind)
+        }
     }
 
     private fun playSound(kind: KeySoundKind) {
@@ -101,6 +105,10 @@ class TypewriterFeedbackManager(
             KeySoundKind.CURSOR_TICK -> {
                 soundPool.play(backspaceId, vol * 0.32f, vol * 0.32f, 0, 0, 1.38f)
             }
+            KeySoundKind.KEY_RELEASE -> {
+                val rate = 0.96f + Random.nextFloat() * 0.08f
+                soundPool.play(releaseId, vol * 0.34f, vol * 0.34f, 0, 0, rate)
+            }
         }
     }
 
@@ -118,7 +126,7 @@ class TypewriterFeedbackManager(
                     KeySoundKind.BACKSPACE -> VibrationEffect.Composition.PRIMITIVE_CLICK
                     KeySoundKind.SHIFT -> VibrationEffect.Composition.PRIMITIVE_CLICK
                     KeySoundKind.ENTER_BELL -> VibrationEffect.Composition.PRIMITIVE_THUD
-                    KeySoundKind.CURSOR_TICK -> VibrationEffect.Composition.PRIMITIVE_TICK
+                    KeySoundKind.CURSOR_TICK, KeySoundKind.KEY_RELEASE -> VibrationEffect.Composition.PRIMITIVE_TICK
                 }
                 val scale = when (kind) {
                     KeySoundKind.CURSOR_TICK -> (strength * 0.45f).coerceIn(0.15f, 0.6f)
@@ -133,7 +141,7 @@ class TypewriterFeedbackManager(
                 }
             }
             val ms = when (kind) {
-                KeySoundKind.CURSOR_TICK -> 4L
+                KeySoundKind.CURSOR_TICK, KeySoundKind.KEY_RELEASE -> 4L
                 KeySoundKind.LETTER -> 7L
                 KeySoundKind.BACKSPACE -> 8L
                 KeySoundKind.SPACE -> 10L

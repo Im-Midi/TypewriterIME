@@ -22,6 +22,7 @@ import io.github.immidi.typewriterime.engine.InputMode
 import io.github.immidi.typewriterime.engine.KeyboardPage
 import io.github.immidi.typewriterime.engine.LexiconRepository
 import io.github.immidi.typewriterime.engine.UserHistoryStore
+import io.github.immidi.typewriterime.ghost.GhostTyperController
 import io.github.immidi.typewriterime.model.KeyAction
 import io.github.immidi.typewriterime.model.KeySpec
 import io.github.immidi.typewriterime.prefs.FeedbackProfile
@@ -47,6 +48,7 @@ class TypewriterImeService : InputMethodService() {
     private lateinit var feedback: TypewriterFeedbackManager
     private lateinit var clipboardRepo: ClipboardRepository
     private lateinit var controller: InputController
+    private lateinit var ghostTyper: GhostTyperController
 
     private var rootContainer: ImeRootContainer? = null
     private var selectedT9Syllable: String? = null
@@ -89,6 +91,33 @@ class TypewriterImeService : InputMethodService() {
         prefs.registerListener(prefListener)
         systemClipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         runCatching { systemClipboard?.addPrimaryClipChangedListener(clipboardListener) }
+
+        ghostTyper = GhostTyperController(this, object : GhostTyperController.Callback {
+            override fun onGhostStateChanged(active: Boolean, languageLabel: String) {
+                rootContainer?.candidateStrip?.setGhostMode(active, languageLabel)
+            }
+
+            override fun onGhostAmplitude(level: Float) {
+                rootContainer?.candidateStrip?.setGhostAmplitude(level)
+            }
+
+            override fun onGhostTypeChar(ch: Char) {
+                rootContainer?.keyboardView?.pulseGhostKey(ch)
+                val sound = when (ch) {
+                    ' ' -> KeySoundKind.SPACE
+                    '\n', '\r' -> KeySoundKind.ENTER_BELL
+                    '\b' -> KeySoundKind.BACKSPACE
+                    else -> KeySoundKind.LETTER
+                }
+                feedback.trigger(sound)
+                val ic = currentInputConnection ?: return
+                if (ch == '\b') {
+                    ic.deleteSurroundingText(1, 0)
+                } else {
+                    ic.commitText(ch.toString(), 1)
+                }
+            }
+        })
     }
 
     override fun onCreateInputView(): View {
@@ -97,6 +126,7 @@ class TypewriterImeService : InputMethodService() {
 
         container.keyboardView.listener = object : TypewriterKeyboardView.Listener {
             override fun onKeyPressFeedback(spec: KeySpec) {
+                if (ghostTyper.isActive) ghostTyper.stop()
                 val kind = when (spec.action) {
                     KeyAction.SPACE -> KeySoundKind.SPACE
                     KeyAction.BACKSPACE -> KeySoundKind.BACKSPACE
@@ -105,6 +135,12 @@ class TypewriterImeService : InputMethodService() {
                     else -> KeySoundKind.LETTER
                 }
                 feedback.trigger(kind)
+            }
+
+            override fun onKeyReleaseFeedback(spec: KeySpec) {
+                if (spec.action == KeyAction.CHAR || spec.action == KeyAction.T9_DIGIT || spec.action == KeyAction.SPACE) {
+                    feedback.trigger(KeySoundKind.KEY_RELEASE)
+                }
             }
 
             override fun onKeyCommit(spec: KeySpec, isSwipeUp: Boolean) {
@@ -239,13 +275,16 @@ class TypewriterImeService : InputMethodService() {
 
             override fun onQuickThemeTap() {
                 feedback.trigger(KeySoundKind.SHIFT)
-                val next = if (TypewriterTheme.resolve(this@TypewriterImeService, prefs.themeMode).isDark) {
-                    ThemeMode.OLIVETTI_DAY
-                } else {
-                    ThemeMode.LEICA_NIGHT
-                }
-                prefs.themeMode = next
+                val order = listOf(ThemeMode.OLIVETTI_DAY, ThemeMode.REMINGTON_NOIR, ThemeMode.LEICA_NIGHT)
+                val idx = order.indexOf(prefs.themeMode)
+                prefs.themeMode = order[(idx + 1) % order.size]
                 syncUi()
+            }
+
+            override fun onGhostToggleTap() {
+                feedback.trigger(KeySoundKind.SHIFT)
+                val latestClip = clipboardRepo.getAll().firstOrNull { !it.pinned }?.text
+                ghostTyper.toggle(controller.mode.isChinese, latestClip)
             }
         }
 
@@ -355,6 +394,7 @@ class TypewriterImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        ghostTyper.stop()
         controller.resetComposing()
         currentCandidates = emptyList()
         currentComposingDisplay = ""
@@ -366,6 +406,7 @@ class TypewriterImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        ghostTyper.release()
         prefs.unregisterListener(prefListener)
         runCatching { systemClipboard?.removePrimaryClipChangedListener(clipboardListener) }
         feedback.release()
