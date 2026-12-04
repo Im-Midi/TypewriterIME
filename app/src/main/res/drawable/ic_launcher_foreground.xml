@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Drop shadow -->
+    <path
+        android:fillColor="#44181D26"
+        android:pathData="M54,28a29,29 0 1,0 0,58a29,29 0 1,0 0,-58z" />
+    <!-- Chrome metallic bezel ring -->
+    <path
+        android:fillColor="#9BA3AE"
+        android:strokeColor="#616873"
+        android:strokeWidth="1.2"
+        android:pathData="M54,25a29,29 0 1,0 0,58a29,29 0 1,0 0,-58z" />
+    <!-- Porcelain white concave keycap -->
+    <path
+        android:fillColor="#F7F8FA"
+        android:strokeColor="#DCE1E8"
+        android:strokeWidth="1.5"
+        android:pathData="M54,29.5a24.5,24.5 0 1,0 0,49a24.5,24.5 0 1,0 0,-49z" />
+    <!-- Classic serif 'T' letterform -->
+    <path
+        android:fillColor="#23262B"
+        android:pathData="M41,41h26v5.2h-2.4c-0.7,-2.2 -1.9,-2.8 -4.4,-2.8h-3.6v20.2c0,2.2 0.7,2.8 3.2,3.1v2.3h-11.6v-2.3c2.5,-0.3 3.2,-0.9 3.2,-3.1v-20.2h-3.6c-2.5,0 -3.7,0.6 -4.4,2.8h-2.4z" />
+    <!-- Braun-Olivetti crimson accent dot -->
+    <path
+        android:fillColor="#D82C2C"
+        android:pathData="M73,71a5,5 0 1,0 0,10a5,5 0 1,0 0,-10z" />
+</vector>

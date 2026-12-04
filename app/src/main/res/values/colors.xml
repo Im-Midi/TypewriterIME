@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="olivetti_bg">#ECEFF3</color>
+    <color name="olivetti_surface">#FFFFFF</color>
+    <color name="olivetti_ink">#202328</color>
+    <color name="olivetti_red">#D82C2C</color>
+    <color name="leica_bg">#16181C</color>
+</resources>

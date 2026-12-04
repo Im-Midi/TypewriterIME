@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#D7DCE2"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle mechanical typebar slots in background -->
+    <path android:fillColor="#9EA5AF" android:pathData="M34,0h3v42h-3z" />
+    <path android:fillColor="#8C939E" android:pathData="M46,0h3v42h-3z" />
+    <path android:fillColor="#9EA5AF" android:pathData="M59,0h3v42h-3z" />
+    <path android:fillColor="#8C939E" android:pathData="M71,0h3v42h-3z" />
+</vector>

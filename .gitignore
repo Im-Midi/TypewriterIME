@@ -1,0 +1,29 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+dist/
+
+# Local environment & signing secrets
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Local personal reference media (never commit to open-source repo)
+参考视频/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
